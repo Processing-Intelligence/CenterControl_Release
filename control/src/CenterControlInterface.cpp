@@ -148,6 +148,15 @@ bool CenterControl::Init(int log_leve)
         sleep(1);
     }
 
+    // 事件总线与采集会话装配：总线只跑低频控制事件，高频遥测在管理器内部队列流转
+    wolif::event::SetEventExceptionSink([](const std::string& msg) {
+        CC::Log::Error("event bus handler exception: {}", msg);
+    });
+    i_Event_Bus.start();
+    collection_mgr_ = std::make_unique<wolif::collection::CollectionManager>(dplc);
+    collection_mgr_->start();
+    CC::Log::Info("Init: CollectionManager started");
+
     CC::Log::Info("Init:finish");
     return true;
 }
@@ -155,6 +164,13 @@ bool CenterControl::Init(int log_leve)
 void CenterControl::Close()
 {
     is_init=false;
+    // 先闭合采集会话并落盘，再停总线，最后收 poll_error 线程
+    if (collection_mgr_)
+    {
+        collection_mgr_->shutdown();
+        collection_mgr_.reset();
+    }
+    i_Event_Bus.stop();
     if (th_handle.joinable())
     {
         th_handle.join();
@@ -518,6 +534,14 @@ int CenterControl::GrindUnit(int32_t data)
     SetPLC(FlexivTrig,4);
     DIST(CC::Log::Debug("GrindUnit:WaitPLC(FlexivState,4,TOS)"));
     WaitPLC(FlexivState,4,TOS);
+    // 设备确认进入打磨态：开启采集会话（实际加工即将开始）
+    {
+        wolif::event::ProcessStateEvent se;
+        se.source = "process";
+        se.unit = "grind";
+        se.state = 1; // RUNNING
+        i_Event_Bus.publish(se.kTopic, se);
+    }
     uint8_t sig = 0;
     auto non_line_points_datas = cdata.NonLinePointsDatas;
     auto iter = std::find(non_line_points_datas.begin(), non_line_points_datas.end() , data);
@@ -530,13 +554,18 @@ int CenterControl::GrindUnit(int32_t data)
             error_correction_type,
             cdata.GrindOffset(data),
             cdata.GrindPosn(data),
-            stop_state, 
-            &dplc, 
+            stop_state,
+            &dplc,
             non_line_points
         );
     }
     if(sig == 3){
-        //flexiv modbus connect error
+        //flexiv modbus connect error：采集会话按异常中止归档
+        wolif::event::ProcessFinishedEvent fe;
+        fe.source = "process";
+        fe.success = false;
+        fe.error_msg = "grind flexiv modbus connection error";
+        i_Event_Bus.publish(fe.kTopic, fe);
         DIST(CC::Log::Error("GrindUnit:SetPLC(FlexivTrig,0) Because Of The Connection Of Flexiv Happen Error"));
         SetPLC(FlexivTrig, 0);
         SleepMs(500);
@@ -572,6 +601,14 @@ int CenterControl::GrindUnit(int32_t data)
     SetPLC(Function,0);
     DIST(CC::Log::Debug("GrindUnit:WaitPLC(FunctionState,0,TOS)"));
     WaitPLC(FunctionState,0,TOS);
+    // 打磨工艺收尾：正常结束采集会话（若已因异常中止，管理器内部幂等忽略）
+    {
+        wolif::event::ProcessStateEvent se;
+        se.source = "process";
+        se.unit = "grind";
+        se.state = 0; // IDLE
+        i_Event_Bus.publish(se.kTopic, se);
+    }
     DIST(CC::Log::Info("End GrindUnit"));
     return GetCmdState();
 }
@@ -600,6 +637,14 @@ int CenterControl::CutUnit(int32_t data)
     SetPLC(FlexivTrig,5);
     DIST(CC::Log::Debug("CutdUnit:WaitPLC(FlexivState,5,TOS)"));
     WaitPLC(FlexivState,5,TOS);
+    // 设备确认进入切削态：开启采集会话（实际加工即将开始）
+    {
+        wolif::event::ProcessStateEvent se;
+        se.source = "process";
+        se.unit = "cut";
+        se.state = 1; // RUNNING
+        i_Event_Bus.publish(se.kTopic, se);
+    }
     //flexiv data deal
     uint8_t sig = 0;
     if(IsRun){
@@ -607,7 +652,12 @@ int CenterControl::CutUnit(int32_t data)
         sig = GetCutTerminationSignal(cdata.TerminationCondition("Force"),stop_state);
     }
     if(sig == 3){
-        //flexiv modbus connect error
+        //flexiv modbus connect error：采集会话按异常中止归档
+        wolif::event::ProcessFinishedEvent fe;
+        fe.source = "process";
+        fe.success = false;
+        fe.error_msg = "cut flexiv modbus connection error";
+        i_Event_Bus.publish(fe.kTopic, fe);
         DIST(CC::Log::Error("GrindUnit:SetPLC(FlexivTrig,0) Because Of The Connection Of Flexiv Happen Error"));
         SetPLC(FlexivTrig, 0);
         SleepMs(500);
@@ -642,6 +692,14 @@ int CenterControl::CutUnit(int32_t data)
     SetPLC(Function,0);
     DIST(CC::Log::Debug("CutdUnit:WaitPLC(FunctionState,0,TOS)"));
     WaitPLC(FunctionState,0,TOS);
+    // 切削工艺收尾：正常结束采集会话（若已因异常中止，管理器内部幂等忽略）
+    {
+        wolif::event::ProcessStateEvent se;
+        se.source = "process";
+        se.unit = "cut";
+        se.state = 0; // IDLE
+        i_Event_Bus.publish(se.kTopic, se);
+    }
     DIST(CC::Log::Info("End CutUnit"));
     return GetCmdState();
 }
@@ -1069,6 +1127,7 @@ void CenterControl::poll_error()
     }
 
     is_init.store(true);
+    std::string last_unit; // B 兜底：记录最近一次打磨/切削工艺单元
     while (is_init)
     {
         usleep(200000);//200ms
@@ -1076,6 +1135,14 @@ void CenterControl::poll_error()
         {
             error.store(0xFF);
             dplc.Close();
+            // 链路断开：通知采集管理器启动断连计时（超时未恢复则异常中止会话）
+            {
+                wolif::event::DeviceOfflineEvent oe;
+                oe.source = "poll_error";
+                oe.device = "plc";
+                oe.reason = "link error";
+                i_Event_Bus.publish(oe.kTopic, oe);
+            }
             if (3!=GetCmdState())
             {
                 CC::Log::Info("poll_error:SetCmd(3)");
@@ -1094,6 +1161,11 @@ void CenterControl::poll_error()
             if (is_init)
             {
                 CC::Log::Info("poll_error:dplc.Open() finish");
+                // 链路恢复：取消断连计时，会话若仍存活则继续
+                wolif::event::DeviceOnlineEvent on;
+                on.source = "poll_error";
+                on.device = "plc";
+                i_Event_Bus.publish(on.kTopic, on);
             }
         }
         else
@@ -1107,12 +1179,53 @@ void CenterControl::poll_error()
                     if (3!=GetCmdState())
                     {
                         CC::Log::Info("poll_error:SetCmd(3),error is {}",ret);
+                        // 设备故障/急停：异常中止当前采集会话（仅故障首次生效时发一次）
+                        wolif::event::EstopEvent ee;
+                        ee.active = true;
+                        ee.source = "plc";
+                        i_Event_Bus.publish(ee.kTopic, ee);
                         SetCmd(3);
                         SetPLC(Error,0);
                     }
                 }
             }
 
+            // B 兜底：轮询 Function_state(DB1.DBB0) 与采集会话状态对账，
+            // A 主工艺事件丢失时补发同一 ProcessStateEvent，管理器侧幂等去重。
+            // 编码与工艺命令一致：4=打磨 5=切削 0=无任务；1/2/3 等不采集。
+            uint8_t fs = dplc.ReadFunctionState();
+            if (0xFF != fs)
+            {
+                const bool session_active =
+                    static_cast<bool>(collection_mgr_) && collection_mgr_->isSessionActive();
+                if (4 == fs || 5 == fs)
+                {
+                    const std::string unit = (4 == fs) ? "grind" : "cut";
+                    last_unit = unit;
+                    if (!session_active)
+                    {
+                        CC::Log::Warn("poll_error: fallback process start (func_state={},unit={})", fs, unit);
+                        wolif::event::ProcessStateEvent se;
+                        se.source = "poll_error";
+                        se.unit = unit;
+                        se.state = 1;
+                        i_Event_Bus.publish(se.kTopic, se);
+                    }
+                }
+                else if (0 == fs)
+                {
+                    if (session_active && !last_unit.empty())
+                    {
+                        CC::Log::Warn("poll_error: fallback process end (func_state=0,unit={})", last_unit);
+                        wolif::event::ProcessStateEvent se;
+                        se.source = "poll_error";
+                        se.unit = last_unit;
+                        se.state = 0;
+                        i_Event_Bus.publish(se.kTopic, se);
+                    }
+                    last_unit.clear();
+                }
+            }
         }
     }
 }
