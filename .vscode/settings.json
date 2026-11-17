@@ -1,0 +1,12 @@
+{
+    "files.associations": {
+        "*.ui": "xml"
+    },
+    "C_Cpp.default.includePath": [
+        "/**",
+        "/usr/include/x86_64-linux-gnu/qt5",
+        "/usr/include/x86_64-linux-gnu/qt5/QtWidgets",
+        "/usr/include/x86_64-linux-gnu/qt5/QtCore",
+        "/usr/include/x86_64-linux-gnu/qt5/QtGui"
+    ]
+}

@@ -1,0 +1,43 @@
+<RCC>
+    <qresource prefix="/qss"/>
+    <qresource prefix="/">
+        <file>qss/mainwindow.qss</file>
+        <file>image/logo.png</file>
+        <file>image/cmd_start.png</file>
+        <file>image/cmd_suspend.png</file>
+        <file>image/cmd_continue.png</file>
+        <file>image/cmd_stop.png</file>
+        <file>image/up_arrow.png</file>
+        <file>image/down_arrow.png</file>
+        <file>image/tool_allin.png</file>
+        <file>image/tool_allin1.png</file>
+        <file>image/tool_in.png</file>
+        <file>image/tool_in1.png</file>
+        <file>image/tool_out.png</file>
+        <file>image/tool_out1.png</file>
+        <file>image/SaveConfig.png</file>
+        <file>image/SaveConfig1.png</file>
+        <file>image/switchUser.png</file>
+        <file>image/switchUser1.png</file>
+        <file>image/deleteProcess.png</file>
+        <file>image/deleteProcess1.png</file>
+        <file>image/insertProcess.png</file>
+        <file>image/insertProcess1.png</file>
+        <file>image/traj_add.png</file>
+        <file>image/traj_add1.png</file>
+        <file>image/traj_delete.png</file>
+        <file>image/traj_delete1.png</file>
+        <file>image/update_logo.png</file>
+        <file>image/update_logo1.png</file>
+        <file>image/db_listdelete.png</file>
+        <file>image/db_listdelete1.png</file>
+        <file>image/db_listfind.png</file>
+        <file>image/db_listfind1.png</file>
+        <file>image/down_arrow1.png</file>
+        <file>image/up_arrow1.png</file>
+        <file>image/max.png</file>
+        <file>image/min.png</file>
+        <file>image/resize.png</file>
+        <file>image/close.png</file>
+    </qresource>
+</RCC>

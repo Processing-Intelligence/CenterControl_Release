@@ -1,0 +1,35 @@
+# ===== Windows 拷贝残留（NTFS Zone.Identifier 备用流标记）=====
+*Zone.Identifier*
+
+# ===== CMake / 编译产物 =====
+build/
+CMakeFiles/
+CMakeCache.txt
+Makefile
+cmake_install.cmake
+CPackConfig.cmake
+CPackSourceConfig.cmake
+CTestTestfile.cmake
+DartConfiguration.tcl
+Testing/
+*.o
+*.obj
+*.lo
+*.la
+*.exe
+*.out
+core
+core.*
+
+# ===== 运行输出与日志 =====
+log/
+op_log/
+bin/
+*.log
+
+# ===== 备份目录与发布压缩包 =====
+backup/
+*.zip
+
+# ===== 采集运行数据（根目录 depend 为 CSV/PNG 数据；control/depend 是构建依赖库，不受此规则影响）=====
+/depend/
