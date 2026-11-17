@@ -11,7 +11,8 @@ link_directories(
         ${CMAKE_SOURCE_DIR}/thirdparty/lib
 )
 aux_source_directory(src DIR_SRCS)
-aux_source_directory(depend/src DIR_DEPEND_SRCS)
+# snap7 的 C++ 封装(TS7Client)统一从 thirdparty/src 编译，使构建不再依赖 control/depend
+aux_source_directory(${CMAKE_SOURCE_DIR}/thirdparty/src DIR_DEPEND_SRCS)
 list(REMOVE_ITEM DIR_SRCS "CenterControl.cpp")
 
 add_library(${PROJECT_NAME}Lib STATIC ${DIR_SRCS} ${DIR_DEPEND_SRCS})
