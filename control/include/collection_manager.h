@@ -57,19 +57,22 @@ using wolif::event::ProcessFinishedEvent;
 using wolif::event::ProcessStateEvent;
 using wolif::event::SubscriptionHandle;
 
-/// Number of metrics emitted by PLC::ReadProcessData, in fixed CSV order.
-constexpr size_t kMetricCount = 9;
+/// Number of metric columns written to CSV, in fixed column order.
+/// process_force is one column fed by either grinding_force or cutting_force
+/// depending on the active session kind.
+constexpr size_t kMetricCount = 10;
 
 enum MetricIndex : size_t {
-    IDX_VOLTAGE  = 0,
-    IDX_CURRENT  = 1,
-    IDX_SPEED    = 2,
-    IDX_FORCE_X  = 3,
-    IDX_FORCE_Y  = 4,
-    IDX_FORCE_Z  = 5,
-    IDX_TORQUE_X = 6,
-    IDX_TORQUE_Y = 7,
-    IDX_TORQUE_Z = 8,
+    IDX_VOLTAGE       = 0,
+    IDX_CURRENT       = 1,
+    IDX_SPEED         = 2,
+    IDX_PROCESS_FORCE = 3,
+    IDX_POS_X         = 4,
+    IDX_POS_Y         = 5,
+    IDX_POS_Z         = 6,
+    IDX_POS_RX        = 7,
+    IDX_POS_RY        = 8,
+    IDX_POS_RZ        = 9,
 };
 
 /// One acquisition frame. Bad-quality frames keep quality_ok=false and empty

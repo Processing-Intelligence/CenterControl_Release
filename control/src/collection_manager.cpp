@@ -26,12 +26,28 @@ namespace collection {
 
 namespace {
 
-// ReadProcessData output keys, in the same order as MetricIndex.
-const std::array<std::string, kMetricCount> kMetricKeys = {
-    "motor_voltage", "motor_current", "motor_speed",
-    "force_x", "force_y", "force_z",
-    "torque_x", "torque_y", "torque_z",
-};
+// Maps a CSV metric column (MetricIndex) to the key emitted by
+// PLC::ReadProcessData. The force column is selected per session kind:
+// grinding sessions read grinding_force (DB24.16), cutting sessions
+// read cutting_force (DB24.20), both landing in the same process_force column.
+const char* metricKey(size_t i, CollectionKind kind)
+{
+    switch (i)
+    {
+    case IDX_VOLTAGE:       return "motor_voltage";
+    case IDX_CURRENT:       return "motor_current";
+    case IDX_SPEED:         return "motor_speed";
+    case IDX_PROCESS_FORCE:
+        return kind == CollectionKind::Cutting ? "cutting_force" : "grinding_force";
+    case IDX_POS_X:         return "pos_x";
+    case IDX_POS_Y:         return "pos_y";
+    case IDX_POS_Z:         return "pos_z";
+    case IDX_POS_RX:        return "pos_rx";
+    case IDX_POS_RY:        return "pos_ry";
+    case IDX_POS_RZ:        return "pos_rz";
+    default:                return "";
+    }
+}
 
 // IEEE CRC32 (nibble table), used for the data-file checksum.
 uint32_t crc32Update(uint32_t crc, const void* data, size_t len)
@@ -374,7 +390,7 @@ void CollectionManager::acquireLoop()
             if (rc == 0) {
                 bool complete = true;
                 for (size_t i = 0; i < kMetricCount; ++i) {
-                    auto it = values.find(kMetricKeys[i]);
+                    auto it = values.find(metricKey(i, session_.kind));
                     if (it == values.end()) {
                         complete = false;
                     } else {
@@ -529,7 +545,7 @@ void CollectionManager::openSessionFile()
            << "# part_no=" << session_.metadata.part_no
            << " tool_pos=" << static_cast<int>(session_.metadata.tool_pos) << "\n"
            << "seq,steady_ms,wall_ms,quality,motor_voltage,motor_current,"
-              "motor_speed,force_x,force_y,force_z,torque_x,torque_y,torque_z\n";
+              "motor_speed,process_force,pos_x,pos_y,pos_z,pos_rx,pos_ry,pos_rz\n";
     const std::string h = header.str();
     crc32_ = crc32Update(crc32_, h.data(), h.size());
     output_.write(h.data(), static_cast<std::streamsize>(h.size()));

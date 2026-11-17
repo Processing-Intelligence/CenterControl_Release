@@ -365,20 +365,31 @@ int PLC::ReadProcessData(std::map<std::string, double> &params)
     params["motor_current"] = static_cast<double>(current) / 100.0;
     params["motor_speed"]   = static_cast<double>(speed);
 
-    // 块2：DB24 偏移 136 起读 24 字节，六维力 6 个连续 REAL
-    // Fx=136 Fy=140 Fz=144，Rx/Mx=148 Ry/My=152 Rz/Mz=156，单位 N、N·m（PLC 侧已标定）
-    uint8_t force_buf[24];
-    if (0 != _plc.DBRead(COLLECT_DB_NUMBER, 136, sizeof(force_buf), (void*)force_buf))
+    // 块2：DB24 偏移 16 起读 8 字节，打磨力(16) 与切割力(20) 两个连续 REAL。
+    // 采集管理器按当前会话类型选用其一写入 process_force 列。
+    uint8_t force_buf[8];
+    if (0 != _plc.DBRead(COLLECT_DB_NUMBER, 16, sizeof(force_buf), (void*)force_buf))
     {
         error.store(true);
         return -1;
     }
-    params["force_x"]  = static_cast<double>(decode_real(force_buf + 0));
-    params["force_y"]  = static_cast<double>(decode_real(force_buf + 4));
-    params["force_z"]  = static_cast<double>(decode_real(force_buf + 8));
-    params["torque_x"] = static_cast<double>(decode_real(force_buf + 12));
-    params["torque_y"] = static_cast<double>(decode_real(force_buf + 16));
-    params["torque_z"] = static_cast<double>(decode_real(force_buf + 20));
+    params["grinding_force"] = static_cast<double>(decode_real(force_buf + 0)); // DB24.16
+    params["cutting_force"]  = static_cast<double>(decode_real(force_buf + 4)); // DB24.20
+
+    // 块3：DB24 偏移 88 起读 24 字节，6 个连续 REAL：
+    // 机器人点位 Robot-X/Y/Z(88/92/96)，姿态角 Robot-Rx/Ry/Rz(100/104/108)。
+    uint8_t pose_buf[24];
+    if (0 != _plc.DBRead(COLLECT_DB_NUMBER, 88, sizeof(pose_buf), (void*)pose_buf))
+    {
+        error.store(true);
+        return -1;
+    }
+    params["pos_x"]  = static_cast<double>(decode_real(pose_buf + 0));  // DB24.88
+    params["pos_y"]  = static_cast<double>(decode_real(pose_buf + 4));  // DB24.92
+    params["pos_z"]  = static_cast<double>(decode_real(pose_buf + 8));  // DB24.96
+    params["pos_rx"] = static_cast<double>(decode_real(pose_buf + 12)); // DB24.100
+    params["pos_ry"] = static_cast<double>(decode_real(pose_buf + 16)); // DB24.104
+    params["pos_rz"] = static_cast<double>(decode_real(pose_buf + 20)); // DB24.108
     return 0;
 }
 

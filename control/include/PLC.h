@@ -27,7 +27,8 @@ public:
     uint8_t ReadErrorState();
     uint8_t ReadToolPosState();
     int ReadMotorParams(std::map<std::string, double>& params);
-    // 按智采平台 DB24 点表读取：六维力 Fx/Fy/Fz、力矩 Rx/Ry/Rz 及电压/电流/转速
+    // 按智采平台 DB24 点表读取：电压/电流/转速、打磨力(16)/切割力(20)、
+    // 机器人点位 Robot-X/Y/Z(88/92/96) 与姿态角 Robot-Rx/Ry/Rz(100/104/108)
     int ReadProcessData(std::map<std::string, double>& params);
     void WriteFunction(uint8_t value);
     void WriteAuboTpos(uint8_t value);
