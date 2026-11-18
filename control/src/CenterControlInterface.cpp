@@ -540,6 +540,7 @@ int CenterControl::GrindUnit(int32_t data)
         se.source = "process";
         se.unit = "grind";
         se.state = 1; // RUNNING
+        se.data = data; // 形参 data，即写入 PLC 的 ProgramNum，随会话落盘到文件头
         i_Event_Bus.publish(se.kTopic, se);
     }
     uint8_t sig = 0;
@@ -643,6 +644,7 @@ int CenterControl::CutUnit(int32_t data)
         se.source = "process";
         se.unit = "cut";
         se.state = 1; // RUNNING
+        se.data = data; // 形参 data，即写入 PLC 的 ProgramNum，随会话落盘到文件头
         i_Event_Bus.publish(se.kTopic, se);
     }
     //flexiv data deal

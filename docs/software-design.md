@@ -250,7 +250,7 @@ classDiagram
 | `wolif::collection::CollectionManager` | `collection_manager.h/.cpp` | 会话状态机、事件订阅、双工作线程、CSV 生命周期与 CRC、孤儿恢复 |
 | `BoundedSampleQueue` | 同上 | 固定容量 deque + 条件变量；满则丢最新帧并累加 `dropped_` |
 | `TelemetrySample` | 同上 | 单帧数据：序号、单调/墙上时间戳、质量位、10 个工艺量 |
-| `CollectionConfig` / `SessionMetadata` | 同上 | 节拍/队列/目录等可调参数；会话版控元数据（配方、工件、刀位、操作员） |
+| `CollectionConfig` / `SessionMetadata` | 同上 | 节拍/队列/目录等可调参数；会话版控元数据（程序号 program_num、配方、工件、刀位、操作员） |
 | `Session`（管理器内部） | 同上 | 一个会话的全部运行期状态与文件句柄，外部不可见 |
 
 ---

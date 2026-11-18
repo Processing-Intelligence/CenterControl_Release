@@ -251,7 +251,18 @@ sequenceDiagram
 
 * 命名：`{grinding|cutting}_{session_id}.csv`，写入期为同名 `.csv.tmp`，闭合时原子改名；崩溃遗留文件在下次启动时改名为 `.incomplete.csv`；
 
-* 表头：5 行 `#` 注释（session\_id、kind、起始 wall 时间、配方、工件 / 刀位等版控元数据）+ 1 行列头；
+* 表头：6 行 `#` 注释 + 1 行列头。注释行依次为 `session_id`、`kind`、`start_wall_ms`、`program_num`、配方（`recipe/version`）、工件 / 刀位（`part_no/tool_pos`）：
+
+```
+# session_id=20261118_093015_0001
+# kind=grinding
+# start_wall_ms=1794917415000
+# program_num=12
+# recipe= version=0
+# part_no= tool_pos=0
+```
+
+> `program_num` 即工艺接口 `GrindUnit/CutUnit(int32_t data)` 的形参 `data`（函数内同时写入 PLC `ProgramNum`），经开始事件 `ProcessStateEvent.data` 透传进会话并落盘；在 B 兜底（`poll_error` 检测到 A 主事件丢失而补发开始事件）场景下拿不到该形参，记为 `0`。
 
 * 数据列（4 个前缀列 + 10 个工艺量列，共 14 列）：
 

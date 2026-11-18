@@ -728,6 +728,7 @@ struct CollectionStartedEvent : public Event {
     int64_t wall_epoch_ms = 0;       ///< system_clock epoch ms, for naming/archiving.
 
     // Version-control metadata captured at session open.
+    int32_t program_num = 0;         ///< GrindUnit/CutUnit argument (PLC ProgramNum); 0 when unknown (fallback start).
     std::string recipe_name;
     int32_t recipe_version = 0;
     std::string part_no;

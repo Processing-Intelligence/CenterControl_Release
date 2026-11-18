@@ -221,6 +221,7 @@ void CollectionManager::beginSession(CollectionKind kind, SessionMetadata metada
         started.session_id = session_.id;
         started.kind = (int)session_.kind;
         started.wall_epoch_ms = session_.wall_start_ms;
+        started.program_num = session_.metadata.program_num;
         started.recipe_name = session_.metadata.recipe_name;
         started.recipe_version = session_.metadata.recipe_version;
         started.part_no = session_.metadata.part_no;
@@ -540,6 +541,7 @@ void CollectionManager::openSessionFile()
     header << "# session_id=" << session_.id << "\n"
            << "# kind=" << kindName(session_.kind) << "\n"
            << "# start_wall_ms=" << session_.wall_start_ms << "\n"
+           << "# program_num=" << session_.metadata.program_num << "\n"
            << "# recipe=" << session_.metadata.recipe_name
            << " version=" << session_.metadata.recipe_version << "\n"
            << "# part_no=" << session_.metadata.part_no
@@ -653,7 +655,9 @@ void CollectionManager::onProcessState(const ProcessStateEvent& ev)
 
     // UnitState: IDLE=0, RUNNING=1 (see events.h).
     if (ev.state == 1) {
-        beginSession(kind);
+        SessionMetadata meta;
+        meta.program_num = ev.data; // GrindUnit/CutUnit 形参（PLC ProgramNum）
+        beginSession(kind, meta);
     } else if (ev.state == 0) {
         commitSession();
     }

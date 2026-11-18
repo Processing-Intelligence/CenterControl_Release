@@ -96,6 +96,7 @@ struct CollectionConfig {
 /// Version-control metadata captured when a session opens. Fields stay empty
 /// until the process-side publishers supply them.
 struct SessionMetadata {
+    int32_t     program_num = 0;     ///< GrindUnit/CutUnit argument (written to PLC ProgramNum)
     std::string recipe_name;
     int32_t     recipe_version = 0;
     std::string part_no;
