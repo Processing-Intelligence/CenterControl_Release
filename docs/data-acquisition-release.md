@@ -262,7 +262,7 @@ sequenceDiagram
 # part_no= tool_pos=0
 ```
 
-> `program_num` 即工艺接口 `GrindUnit/CutUnit(int32_t data)` 的形参 `data`（函数内同时写入 PLC `ProgramNum`），经开始事件 `ProcessStateEvent.data` 透传进会话并落盘；在 B 兜底（`poll_error` 检测到 A 主事件丢失而补发开始事件）场景下拿不到该形参，记为 `0`。
+> `program_num` 即工艺接口 `GrindUnit/CutUnit(int32_t data)` 的形参 `data`（函数内同时写入 PLC `ProgramNum`），经开始事件 `ProcessStateEvent.data` 透传进会话并落盘。正常工艺程序号为非 0；`program_num=0` 表示不正常 / 程序号未知（B 兜底 `poll_error` 补发，或上游未传形参），此时开启会话会输出一条 Warn 日志，但会话照常采集、不中止、不丢数据。
 
 * 数据列（4 个前缀列 + 10 个工艺量列，共 14 列）：
 

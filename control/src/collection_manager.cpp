@@ -233,6 +233,12 @@ void CollectionManager::beginSession(CollectionKind kind, SessionMetadata metada
     queue_.wakeAll();
     CC::Log::Info("collection session started: {} kind={}", started.session_id,
                   kindName(kind));
+    if (started.program_num == 0) {
+        // 正常工艺程序号必为非 0；为 0 说明是兜底补发或上游未传，属异常/未知会话。
+        CC::Log::Warn("session {} opened with program_num=0 (abnormal/unknown: "
+                      "fallback start or missing process argument)",
+                      started.session_id);
+    }
     i_Event_Bus.publish(CollectionStartedEvent::kTopic, started);
 }
 
