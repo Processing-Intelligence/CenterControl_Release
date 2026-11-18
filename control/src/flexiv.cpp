@@ -1204,6 +1204,177 @@ uint8_t GetGrindTerminationSignal(const std::vector<std::vector<double>> &ref_po
     return 2;
 }
 
+// id=17 内盘冒口激光纠偏·分段递进往复打磨终止判定。
+// 数据契约以 grind_workflow.html 为准：读取 srlink 阶段落盘的 grind_plan.json，
+// 按 4 组点对逐段下发，Terminatio 算实际去除量，达到 target-固定值 即终止。
+// 策略层(GrindStrategy)签名与调用处保持不变。
+
+// grind_plan.json 内存结构
+struct GrindPlan17 {
+    std::vector<double> distances;
+    std::vector<int>    x;
+    std::vector<int>    y;
+    double              target = 0.0;
+};
+
+// 读取 srlink 落盘的完整计划
+static bool loadGrindPlan17(const std::string& path, GrindPlan17& out) {
+    try {
+        std::ifstream f(path);
+        if (!f.is_open()) return false;
+        nlohmann::json j;
+        f >> j;
+        out.distances = j.at("distances").get<std::vector<double>>();
+        out.x         = j.at("x").get<std::vector<int>>();
+        out.y         = j.at("y").get<std::vector<int>>();
+        out.target    = j.at("target").get<double>();
+    } catch (const std::exception& e) {
+        std::cerr << "load grind plan error: " << e.what() << "\n";
+        return false;
+    }
+    return true;
+}
+
+// 下发一组点对(P1/P2)到 Modbus 144(12 寄存器)，返回 0 成功、-1 失败
+static int writeGrindPointPair(const std::vector<double>& p1,
+                               const std::vector<double>& p2) {
+    uint16_t data[12];
+    memset(data, 0, sizeof(data));
+    ConvertFromFloatUsingPointer((float)p1[0], data[0], data[1]);
+    ConvertFromFloatUsingPointer((float)p1[1], data[2], data[3]);
+    ConvertFromFloatUsingPointer((float)p1[2], data[4], data[5]);
+    ConvertFromFloatUsingPointer((float)p2[0], data[6], data[7]);
+    ConvertFromFloatUsingPointer((float)p2[1], data[8], data[9]);
+    ConvertFromFloatUsingPointer((float)p2[2], data[10], data[11]);
+    return ModbusWrite(144, 12, data);
+}
+
+// 固定目标修正值(mm)，对应 grind_workflow.html 步骤④：实际目标 = target - 该值
+static constexpr double GRIND17_TARGET_FIXED = 0.1;
+
+uint8_t GetGrindTerminationSignal17(
+    const std::vector<std::vector<double>> &ref_pos,
+    double gtc, int32_t type,
+    std::vector<double> offset,
+    int posn, std::atomic<int> &stop_state,
+    plc::PLC* p_plc,
+    bool non_line_points)
+{
+    // 新分段流程不使用老的容差/缩短/位置参数，保留签名以兼容策略层
+    (void)gtc; (void)offset; (void)posn;
+    if (NULL==ctx || is_stop.load()) { return 3; }
+    if (ref_pos.size()<2 || ref_pos.size()%2 != 0) { return 3; }
+
+    GrindPlan17 plan;
+    if (!loadGrindPlan17("./depend/17/tmp/grind_plan.json", plan)) {
+        std::cerr << "grind_plan.json 读取失败\n";
+        return 3;
+    }
+    size_t pair_count = ref_pos.size()/2;                 // 点对组数(4)
+    double effective_target = plan.target - GRIND17_TARGET_FIXED;
+
+    _save_vector_vector("./tmp/ref_pos.csv", ref_pos);
+
+    nlohmann::ordered_json tmp_data;
+    std::vector<std::vector<double>> tmp_data2;
+    int tmp_count = 0;
+    int count = 0;
+    size_t seg = 0;
+
+    // 初始下发第 1 组点对
+    if (writeGrindPointPair(ref_pos[0], ref_pos[1]) == -1) { return 3; }
+
+    std::vector<Vec3> line_points;
+    while (!is_stop.load() && (0==stop_state.load()||2==stop_state.load()))
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        uint16_t flag = 0;
+        if (ModbusRead(168, 1, &flag) == -1) { return 3; }
+        if(non_line_points && p_plc != nullptr && p_plc->ReadFlexivState() == 0) break;
+        line_points.clear();
+        while ((0x0001&flag) && !is_stop.load() &&
+               (0==stop_state.load()||2==stop_state.load()))
+        {
+            auto start_time = std::chrono::steady_clock::now();
+            uint16_t data[6] = {0,0,0,0,0,0};
+            if (ModbusRead(84, 6, data) == -1) { return 3; }
+            double x = ConvertToFloatUsingPointer(data[0], data[1])*1000;
+            double y = ConvertToFloatUsingPointer(data[2], data[3])*1000;
+            double z = ConvertToFloatUsingPointer(data[4], data[5])*1000;
+            line_points.push_back({x,y,z});
+            if (ModbusRead(168, 1, &flag) == -1) { return 3; }
+            if (0==(0x0001&flag)) { break; }
+            auto elapsed = std::chrono::steady_clock::now() - start_time;
+            auto sleep_time = std::chrono::milliseconds(20) - elapsed;
+            if (sleep_time > std::chrono::milliseconds(0))
+                std::this_thread::sleep_for(sleep_time);
+            else
+                std::this_thread::yield();
+        }
+
+        if (line_points.size()>0)
+        {
+            std::vector<double> tmp;
+            for (size_t i=0;i<line_points.size();i++) {
+                tmp.push_back(line_points[i].x());
+                tmp.push_back(line_points[i].y());
+                tmp.push_back(line_points[i].z());
+            }
+            tmp_data[std::to_string(tmp_count++)] = tmp;
+            tmp_data2.push_back(tmp);
+
+            count++;
+            // 基准帧(第1帧)固定存 tmp/1.csv，后续帧存 tmp/<count>.csv
+            std::filesystem::create_directories("./depend/17/tmp");
+            std::string frame_file = "./depend/17/tmp/" + std::to_string(count) + ".csv";
+            _save_vector(frame_file, tmp);
+
+            if (count>1)
+            {
+                double signed_dis = run_command("python3 ./depend/"+std::to_string(type)+
+                    "/Terminatio"+std::to_string(type)+".py ./depend/17/tmp/1.csv "+frame_file);
+                // Terminatio 输出负值(向内磨)，取绝对值为正的实际去除量
+                double removal = std::abs(signed_dis);
+                double next_thr = (seg+1<plan.distances.size()) ? plan.distances[seg+1]
+                                                                : effective_target;
+                CC::Log::Debug("实际打磨去除量:{},实际目标:{},当前段:{},下段切换阈值:{}",
+                    removal, effective_target, seg+1, next_thr);
+
+                // 判断1：达到实际目标 → 完成跳出（加 1e-9 容差，规避 target-固定值 的浮点表示误差）
+                if (removal + 1e-9 >= effective_target) { break; }
+                // 判断2(错位/跳级)：连续推进到 removal 实际落入的分段，支持一帧跨多组，
+                // 直接下发与当前去除量匹配的特定点对（老逻辑只 seg++ 前进一组，会滞后）
+                size_t old_seg = seg;
+                while (seg+1 < pair_count &&
+                       seg+1 < plan.distances.size() &&
+                       removal > plan.distances[seg+1]) {
+                    seg++;
+                }
+                if (seg != old_seg) {
+                    if (writeGrindPointPair(ref_pos[2*seg], ref_pos[2*seg+1]) == -1) {
+                        return 3;
+                    }
+                    CC::Log::Debug("跳级切换到第 {} 组点对(原第 {} 组)", seg+1, old_seg+1);
+                }
+            }
+        }
+    }
+
+    if (!tmp_data.empty()) {
+        std::string tm = _get_time();
+        std::string name = "./tmp/GrindTmpData_"+tm+".json";
+        std::ofstream outputFile(name);
+        if (outputFile.is_open()) {
+            outputFile << tmp_data.dump();
+            outputFile.close();
+        }
+        std::string name2 = "./tmp/GrindTmpData_"+tm+".csv";
+        _save_vector_vector(name2, tmp_data2);
+    }
+    return 2;
+}
+
+
 
 //ctc:0~100
 uint8_t GetCutTerminationSignal(double ctc,std::atomic<int> &stop_state)

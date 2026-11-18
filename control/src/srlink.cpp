@@ -13,6 +13,8 @@
 #include <cmath>
 #include <numeric>
 #include <algorithm>
+#include <filesystem>
+#include <nlohmann/json.hpp>
 
 
 #include "Configure.h"
@@ -110,6 +112,45 @@ static std::tuple<std::vector<int>, std::vector<int>> run_command(const std::str
 
     // 返回提取的整数向量
     return std::tuple<std::vector<int>, std::vector<int>>{values,values2};
+}
+
+// ===== 新版 DataAnalysis(17) 输出单行 JSON 的解析结果 =====
+struct GrindPlanJson {
+    std::vector<double> distances;                 // N+1 个分段阈值(mm)
+    std::vector<int>    x;                         // 2N 个端点索引
+    std::vector<int>    y;                         // 2N 个端点码值
+    double              target = 0.0;              // 目标打磨量(mm)
+    std::string         raw;                       // 原始 JSON 文本，落盘供 flexiv 17 读取
+};
+
+// 运行新版脚本并解析 {"distances":[],"x":[],"y":[],"target":x}
+// 与老 run_command 并存，仅在 type==17 时调用，不影响其他 type
+static GrindPlanJson run_command_json(const std::string& cmd) {
+    std::array<char, 256> buffer{};
+    std::string result;
+    FILE* pipe = popen(cmd.c_str(), "r");
+    if (!pipe) {
+        throw std::runtime_error("popen() failed!");
+    }
+    while (fgets(buffer.data(), buffer.size(), pipe) != nullptr) {
+        result += buffer.data();
+    }
+    pclose(pipe);
+
+    GrindPlanJson gp;
+    size_t lb = result.find("{");
+    size_t rb = result.rfind("}");
+    if (lb == std::string::npos || rb == std::string::npos || rb < lb) {
+        throw std::runtime_error("no json found!");
+    }
+    std::string json_text = result.substr(lb, rb - lb + 1);
+    nlohmann::json j = nlohmann::json::parse(json_text);
+    gp.distances = j.at("distances").get<std::vector<double>>();
+    gp.x         = j.at("x").get<std::vector<int>>();
+    gp.y         = j.at("y").get<std::vector<int>>();
+    gp.target    = j.at("target").get<double>();
+    gp.raw       = json_text;
+    return gp;
 }
 
 
@@ -361,9 +402,22 @@ std::tuple<int, std::vector<std::vector<double>>> GetLinkForErrorCorrection(cons
         __save_data(dataz_mm,"./depend/"+std::to_string(type)+"/"+tm+"_data_z.csv");
         __save_data(datax_mm,"./depend/"+std::to_string(type)+"/"+tm+"_data_x.csv");
 
-        auto data_py = run_command("python3 ./depend/"+std::to_string(type)+"/"+"DataAnalysis"+std::to_string(type)+".py "+filename+" --save");
-        std::vector<int> data_index=std::get<0>(data_py);
-        std::vector<int> data_value=std::get<1>(data_py);
+        std::vector<int> data_index;
+        std::vector<int> data_value;
+        if (type == 17) {
+            // 新版脚本输出单行 JSON：取 x/y 端点(下游复用)，并把完整计划落盘供 flexiv 17 状态机读取
+            GrindPlanJson plan_json = run_command_json("python3 ./depend/"+std::to_string(type)+"/"+"DataAnalysis"+std::to_string(type)+".py "+filename+" --save");
+            data_index = plan_json.x;
+            data_value = plan_json.y;
+            std::filesystem::create_directories("./depend/17/tmp");
+            std::ofstream jf("./depend/17/tmp/grind_plan.json");
+            if (jf.is_open()) { jf << plan_json.raw; jf.close(); }
+        } else {
+            // 其他 type 保持原文本格式 {..}[..] 解析，工作流不变
+            auto data_py = run_command("python3 ./depend/"+std::to_string(type)+"/"+"DataAnalysis"+std::to_string(type)+".py "+filename+" --save");
+            data_index = std::get<0>(data_py);
+            data_value = std::get<1>(data_py);
+        }
         double r[3][3];
         double p[3]={coordinate[0],coordinate[1],coordinate[2]};
         EulerZYX2Rotation(coordinate[5], coordinate[4], coordinate[3],&(r[0][0]));

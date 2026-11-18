@@ -11,11 +11,13 @@ link_directories(
         ${CMAKE_SOURCE_DIR}/thirdparty/lib
 )
 aux_source_directory(src DIR_SRCS)
+# 策略实现位于 src/strategy 子目录；aux_source_directory 不递归，需单独收集
+aux_source_directory(src/strategy DIR_STRATEGY_SRCS)
 # snap7 的 C++ 封装(TS7Client)统一从 thirdparty/src 编译，使构建不再依赖 control/depend
 aux_source_directory(${CMAKE_SOURCE_DIR}/thirdparty/src DIR_DEPEND_SRCS)
 list(REMOVE_ITEM DIR_SRCS "CenterControl.cpp")
 
-add_library(${PROJECT_NAME}Lib STATIC ${DIR_SRCS} ${DIR_DEPEND_SRCS})
+add_library(${PROJECT_NAME}Lib STATIC ${DIR_SRCS} ${DIR_STRATEGY_SRCS} ${DIR_DEPEND_SRCS})
 target_include_directories(${PROJECT_NAME}Lib
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include

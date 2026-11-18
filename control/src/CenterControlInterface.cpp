@@ -9,6 +9,7 @@
 #include "camera.h"
 #include "srlink.h"
 #include "flexiv.h"
+#include "strategy/GrindStrategy.h"
 #include <math.h>
 #include "Timer.h"
 
@@ -156,8 +157,9 @@ bool CenterControl::Init(int log_leve)
     collection_mgr_ = std::make_unique<wolif::collection::CollectionManager>(dplc);
     collection_mgr_->start();
     CC::Log::Info("Init: CollectionManager started");
-
-    CC::Log::Info("Init:finish");
+    CC::Log::Info("Init: GrindTerminationStrategyPool");
+    wolif::strategy::GrindTerminationStrategyPool::instance().init();
+    CC::Log::Info("Init:finish"); 
     return true;
 }
 
@@ -550,7 +552,8 @@ int CenterControl::GrindUnit(int32_t data)
     if(IsRun){
         //flexiv data deal
         DIST(CC::Log::Debug("GrindUnit:GetGrindTerminationSignal()"));
-        sig = GetGrindTerminationSignal(ref_pos,
+        wolif::strategy::GrindTerminationContext gt_ctx  {
+            ref_pos,
             cdata.GrindTermination(data),
             error_correction_type,
             cdata.GrindOffset(data),
@@ -558,7 +561,19 @@ int CenterControl::GrindUnit(int32_t data)
             stop_state,
             &dplc,
             non_line_points
-        );
+        };
+        
+        auto* strategy = wolif::strategy::GrindTerminationStrategyPool::instance().produce(data);
+        sig = strategy->execute(gt_ctx);
+        // sig = GetGrindTerminationSignal(ref_pos,
+        //     cdata.GrindTermination(data),
+        //     error_correction_type,
+        //     cdata.GrindOffset(data),
+        //     cdata.GrindPosn(data),
+        //     stop_state,
+        //     &dplc,
+        //     non_line_points
+        // );
     }
     if(sig == 3){
         //flexiv modbus connect error：采集会话按异常中止归档
