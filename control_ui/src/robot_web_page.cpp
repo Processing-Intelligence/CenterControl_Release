@@ -9,6 +9,7 @@
 #include <QDesktopServices>
 #include <QDebug>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QStandardPaths>
 #include <QDir>
 
@@ -50,7 +51,7 @@ void RobotWebPage::buildUi()
     QPushButton *viewer = new QPushButton(QStringLiteral("独立查看器"), this);
     m_status_label = new QLabel(this);
     m_status_label->setStyleSheet("color:#6b7280;");
-    viewer->setToolTip(QStringLiteral("用独立配置的 Firefox 新窗口打开页面，与日常浏览器互不干扰"));
+    viewer->setToolTip(QStringLiteral("用独立配置的 Firefox 全屏无边框窗口打开页面（退出按 Alt+F4）"));
 
     bar->addWidget(tip);
     bar->addWidget(m_url_edit, 1);
@@ -105,17 +106,27 @@ void RobotWebPage::onLaunchViewerClicked()
     const QString profileDir = QDir::homePath() + QLatin1Char('/') + QLatin1String(kViewerProfileDir);
     QDir().mkpath(profileDir);
 
+    // --kiosk：全屏无边框（无地址栏/标签栏），铺满主显示器；Alt+F4 退出
     const QStringList args = {
         QStringLiteral("--profile"), profileDir,
-        QStringLiteral("--new-window"), url
+        QStringLiteral("--kiosk"), url
     };
 
-    const bool ok = QProcess::startDetached(program, args);
+    // 强制 X11/XWayland 后端：部分 Wayland 合成器（含 WSLg）的 kiosk 全屏
+    // 协议存在缺陷会导致 Firefox 崩溃；Ubuntu 22.04 默认即 X11 会话，此变量无副作用。
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("MOZ_ENABLE_WAYLAND"), QStringLiteral("0"));
+
+    QProcess launcher;
+    launcher.setProgram(program);
+    launcher.setArguments(args);
+    launcher.setProcessEnvironment(env);
+    const bool ok = launcher.startDetached();
     if (ok) {
-        qInfo("[robot-web] Firefox 独立查看器已启动: %s (%s)",
+        qInfo("[robot-web] Firefox kiosk 查看器已启动: %s (%s)",
               qPrintable(program), qPrintable(url));
         if (m_status_label)
-            m_status_label->setText(QStringLiteral("已用独立窗口打开"));
+            m_status_label->setText(QStringLiteral("已全屏打开"));
     } else {
         qWarning("[robot-web] Firefox 启动失败，回退系统默认浏览器");
         QDesktopServices::openUrl(QUrl(url));
