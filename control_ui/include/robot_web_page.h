@@ -36,6 +36,7 @@ public slots:
 private slots:
     void onGoClicked();
     void onOpenExternalClicked();
+    void onLaunchViewerClicked();
 
 private:
     void buildUi();
