@@ -7,14 +7,13 @@
 #include <QLabel>
 #include <QUrl>
 #include <QDesktopServices>
+#include <QDebug>
 
 #ifdef HAVE_WEBENGINE
 #include <QWebEngineView>
 #include <QWebEngineSettings>
 #include <QWebEngineProfile>
 #endif
-
-#include "cc_log.h"
 
 namespace {
 const char *kDefaultRobotUrl = "http://127.0.0.1:8010/robot.html";
@@ -76,7 +75,7 @@ void RobotWebPage::buildUi()
     connect(m_view, &QWebEngineView::loadFinished, this, [this](bool ok) {
         m_status_label->setText(ok ? QStringLiteral("已加载")
                                    : QStringLiteral("加载失败(检查服务)"));
-        CC::Log::Info("[robot-web] load finished ok={}", ok);
+        qInfo("[robot-web] load finished ok=%d", int(ok));
     });
 #else
     m_placeholder = new QLabel(this);
@@ -123,7 +122,7 @@ void RobotWebPage::onOpenExternalClicked()
         m_view->stop();
 #endif
     QDesktopServices::openUrl(QUrl(url));
-    CC::Log::Info("[robot-web] open in system browser: {}", url.toStdString());
+    qInfo("[robot-web] open in system browser: %s", qPrintable(url));
 }
 
 void RobotWebPage::loadUrl(const QString &url)
@@ -142,5 +141,5 @@ void RobotWebPage::loadUrl(const QString &url)
         m_status_label->setText(QStringLiteral("未启用 WebEngine"));
 #endif
 
-    CC::Log::Info("[robot-web] request load: {}", target.toStdString());
+    qInfo("[robot-web] request load: %s", qPrintable(target));
 }
