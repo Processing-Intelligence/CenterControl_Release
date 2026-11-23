@@ -8,6 +8,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets Sql)
+# 可选：WebEngine 用于内嵌 robot.html 点云页；未安装时自动降级，不阻断主构建
+find_package(Qt5 QUIET COMPONENTS WebEngineWidgets)
 
 # 源文件
 set(HMI_SOURCES
@@ -21,6 +23,7 @@ set(HMI_SOURCES
     src/loginTitleBar.cpp
     src/laser_profile_page.cpp
     src/pointcloud_page.cpp
+    src/robot_web_page.cpp
     src/main_window.ui
     src/logindialog.ui
 )
@@ -37,6 +40,7 @@ set(HMI_HEADERS
     include/titleBar.h
     include/laser_profile_page.h
     include/pointcloud_page.h
+    include/robot_web_page.h
 )
 
 # Qt 资源
@@ -112,6 +116,15 @@ set_target_properties(CenterControl_hmi PROPERTIES
     INSTALL_RPATH "${THIRDPARTY_LIB_DIR}"
     INSTALL_RPATH_USE_LINK_PATH TRUE
 )
+
+# Qt WebEngine 可选接入：有则内嵌 robot.html，无则降级为系统浏览器打开
+if(Qt5WebEngineWidgets_FOUND)
+    message(STATUS "Qt WebEngine: FOUND -> robot.html 内嵌视图已启用")
+    target_compile_definitions(CenterControl_hmi PRIVATE HAVE_WEBENGINE=1)
+    target_link_libraries(CenterControl_hmi PRIVATE Qt5::WebEngineWidgets)
+else()
+    message(STATUS "Qt WebEngine: NOT FOUND -> 网页视图降级为系统浏览器（apt install qtwebengine5-dev 可启用）")
+endif()
 
 add_executable(test_qt test_qt.cpp)
 target_link_libraries(test_qt Qt5::Widgets)

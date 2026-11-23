@@ -37,6 +37,7 @@ QT_END_NAMESPACE
 
 class LaserProfilePage;
 class PointCloudPage;
+class RobotWebPage;
 
 class MainWindow : public QMainWindow
 {
@@ -108,6 +109,7 @@ private:
     std::shared_ptr<Config::SystemConfig> m_device_config = nullptr;
     LaserProfilePage *m_laser_page = nullptr;
     PointCloudPage *m_pointcloud_page = nullptr;
+    RobotWebPage *m_robot_web_page = nullptr;
     QWidget *m_recipe_page = nullptr;
     QListWidget *m_recipe_list = nullptr;
     QPushButton *m_recipe_new_btn = nullptr;

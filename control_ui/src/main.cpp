@@ -6,6 +6,10 @@
 int main(int argc, char *argv[])
 {
     //qDebug() << "1. program start";
+#if defined(HAVE_WEBENGINE)
+    // Qt WebEngine 硬性要求：必须在 QApplication 构造前设置共享 OpenGL 上下文
+    QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+#endif
     QApplication a(argc, argv);
     //qDebug() << "2. QApplication created";
     a.setWindowIcon(QIcon("./image/logo.png"));  // 从资源文件

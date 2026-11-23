@@ -4,6 +4,7 @@
 #include "op_logger.h"
 #include "laser_profile_page.h"
 #include "pointcloud_page.h"
+#include "robot_web_page.h"
 #include <QMessageBox>
 #include <QFile>
 #include <QThread>
@@ -722,6 +723,7 @@ int MainWindow::initUI()
     ui->listWidget->addItem("电机管理");
     ui->listWidget->addItem("线扫轮廓");
     ui->listWidget->addItem("点云");
+    ui->listWidget->addItem("机器人点云");
     ui->listWidget->addItem("工艺知识库");
 
     // 线扫轮廓 / 点云两个页面：原生 Qt 实现，直接读 ./depend/11 与 ./tmp 里的产出
@@ -729,6 +731,10 @@ int MainWindow::initUI()
     ui->stackedWidget->addWidget(m_laser_page);
     m_pointcloud_page = new PointCloudPage(this);
     ui->stackedWidget->addWidget(m_pointcloud_page);
+
+    // 机器人点云：内嵌 robot.html 的三维点位视图；未装 WebEngine 时降级为系统浏览器打开
+    m_robot_web_page = new RobotWebPage(this);
+    ui->stackedWidget->addWidget(m_robot_web_page);
 
     // 工艺配方页：从 process_library.json 拉取配方写到 process.json
     m_recipe_page = new QWidget(this);
