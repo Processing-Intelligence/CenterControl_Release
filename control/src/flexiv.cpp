@@ -1260,8 +1260,8 @@ uint8_t GetGrindTerminationSignal17(
     plc::PLC* p_plc,
     bool non_line_points)
 {
-    // 新分段流程不使用老的容差/缩短/位置参数，保留签名以兼容策略层
-    (void)gtc; (void)offset; (void)posn;
+    // 新分段流程不使用老的容差/位置参数，保留签名以兼容策略层；offset 补偿在下方按默认方式加回
+    (void)gtc; (void)posn;
     if (NULL==ctx || is_stop.load()) { return 3; }
     if (ref_pos.size()<2 || ref_pos.size()%2 != 0) { return 3; }
 
@@ -1271,9 +1271,18 @@ uint8_t GetGrindTerminationSignal17(
         return 3;
     }
     size_t pair_count = ref_pos.size()/2;                 // 点对组数(4)
+    CC::Log::Info("offset is x{} y{}" ,offset[0], offset[1]);
     double effective_target = plan.target - GRIND17_TARGET_FIXED;
 
     _save_vector_vector("./tmp/ref_pos.csv", ref_pos);
+
+    // 与默认 GetGrindTerminationSignal 完全一致的 offset 补偿：复制后按 offset 缩短每对点
+    std::vector<std::vector<double>> ref_pos_mod = ref_pos;
+    if (offset.size() != 2) {
+        shortenSegments(ref_pos_mod, 0, 0);
+    } else {
+        shortenSegments(ref_pos_mod, offset[0], offset[1]);
+    }
 
     nlohmann::ordered_json tmp_data;
     std::vector<std::vector<double>> tmp_data2;
@@ -1281,9 +1290,14 @@ uint8_t GetGrindTerminationSignal17(
     int count = 0;
     size_t seg = 0;
 
-    // 初始下发第 1 组点对
-    if (writeGrindPointPair(ref_pos[0], ref_pos[1]) == -1) { return 3; }
-
+    // 初始下发第 1 组点对（使用 offset 补偿后的点）
+    CC::Log::Info("origin point : start_x = {} y = {} z{} end x = {} y = {} z={}",
+        ref_pos[0][0],ref_pos[0][1],ref_pos[0][2],
+        ref_pos[1][0],ref_pos[1][1],ref_pos[1][2]);
+    if (writeGrindPointPair(ref_pos_mod[0], ref_pos_mod[1]) == -1) { return 3; }
+    CC::Log::Info("after calibration point : start_x = {} y = {} z{} end x = {} y = {} z={}",
+        ref_pos_mod[0][0],ref_pos_mod[0][1],ref_pos_mod[0][2],
+        ref_pos_mod[1][0],ref_pos_mod[1][1],ref_pos_mod[1][2]);
     std::vector<Vec3> line_points;
     while (!is_stop.load() && (0==stop_state.load()||2==stop_state.load()))
     {
@@ -1350,12 +1364,18 @@ uint8_t GetGrindTerminationSignal17(
                        removal > plan.distances[seg+1]) {
                     seg++;
                 }
+                CC::Log::Info("origin point : start_x = {} y = {} z{} end x = {} y = {} z={}",
+                    ref_pos[2*seg][0],ref_pos[2*seg][1],ref_pos[2*seg][2],
+                    ref_pos[2*seg + 1][0],ref_pos[2*seg + 1][1],ref_pos[2*seg + 1][2]);
                 if (seg != old_seg) {
-                    if (writeGrindPointPair(ref_pos[2*seg], ref_pos[2*seg+1]) == -1) {
+                    if (writeGrindPointPair(ref_pos_mod[2*seg], ref_pos_mod[2*seg+1]) == -1) {
                         return 3;
                     }
                     CC::Log::Debug("跳级切换到第 {} 组点对(原第 {} 组)", seg+1, old_seg+1);
                 }
+                CC::Log::Info("after calibration point : start_x = {} y = {} z{} end x = {} y = {} z={}",
+                    ref_pos_mod[2*seg][0],ref_pos_mod[2*seg][1],ref_pos_mod[2*seg][2],
+                    ref_pos_mod[2*seg + 1][0],ref_pos_mod[2*seg + 1][1],ref_pos_mod[2*seg + 1][2]);
             }
         }
     }

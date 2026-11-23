@@ -37,7 +37,7 @@ public:
     virtual uint8_t execute(const GrindTerminationContext& ctx) override;
     static int getId(){return s_id_;}
 private:
-    static constexpr int s_id_ = 17;
+    static constexpr int s_id_ = 56;
 };
 
 class DefaultGrindTerminationStrategy: public GrindTerminationStrategy {

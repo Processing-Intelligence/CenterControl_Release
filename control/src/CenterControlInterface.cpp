@@ -148,7 +148,7 @@ bool CenterControl::Init(int log_leve)
     {
         sleep(1);
     }
-
+    dplc.SetPreSwappedMode(true);
     // 事件总线与采集会话装配：总线只跑低频控制事件，高频遥测在管理器内部队列流转
     wolif::event::SetEventExceptionSink([](const std::string& msg) {
         CC::Log::Error("event bus handler exception: {}", msg);
@@ -564,6 +564,10 @@ int CenterControl::GrindUnit(int32_t data)
         };
         
         auto* strategy = wolif::strategy::GrindTerminationStrategyPool::instance().produce(data);
+        if(strategy == nullptr){
+            DIST(CC::Log::Error("data = {} hasn ' t been registered", data));
+            return GetCmdState();
+        }
         sig = strategy->execute(gt_ctx);
         // sig = GetGrindTerminationSignal(ref_pos,
         //     cdata.GrindTermination(data),
