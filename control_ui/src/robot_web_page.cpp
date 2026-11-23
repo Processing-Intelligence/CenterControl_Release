@@ -10,24 +10,11 @@
 #include <QDebug>
 #include <QProcess>
 #include <QStandardPaths>
-#include <QFileInfo>
-#include <QFile>
+#include <QDir>
 
 namespace {
-const char *kDefaultRobotUrl = "http://127.0.0.1:8021/robot.html";
-
-// 判断是否运行在 WSL：WSL 里没有原生浏览器，可回退调用 Windows 侧 Edge/Chrome
-bool isWslEnvironment()
-{
-    if (!qEnvironmentVariable("WSL_DISTRO_NAME").isEmpty())
-        return true;
-    QFile f(QStringLiteral("/proc/version"));
-    if (f.open(QIODevice::ReadOnly)) {
-        const QString text = QString::fromLatin1(f.readAll()).toLower();
-        return text.contains(QStringLiteral("microsoft")) || text.contains(QStringLiteral("wsl"));
-    }
-    return false;
-}
+const char *kDefaultRobotUrl = "http://127.0.0.1:8021";
+const char *kViewerProfileDir = ".zhuizhi-robot-viewer";
 }
 
 RobotWebPage::RobotWebPage(QWidget *parent)
@@ -63,7 +50,7 @@ void RobotWebPage::buildUi()
     QPushButton *viewer = new QPushButton(QStringLiteral("独立查看器"), this);
     m_status_label = new QLabel(this);
     m_status_label->setStyleSheet("color:#6b7280;");
-    viewer->setToolTip(QStringLiteral("用系统/独立浏览器新开一个无地址栏窗口渲染 3D（不依赖 WebEngine）"));
+    viewer->setToolTip(QStringLiteral("用独立配置的 Firefox 新窗口打开页面，与日常浏览器互不干扰"));
 
     bar->addWidget(tip);
     bar->addWidget(m_url_edit, 1);
@@ -94,65 +81,43 @@ void RobotWebPage::onLaunchViewerClicked()
                             ? m_url_edit->text().trimmed()
                             : defaultUrl();
 
-    // 1) 优先本机原生浏览器（Linux 工控机通常装 chromium）
-    QString program;
-    const QStringList nativeCandidates = {
-        QStringLiteral("chromium"),
-        QStringLiteral("chromium-browser"),
-        QStringLiteral("google-chrome"),
-        QStringLiteral("google-chrome-stable")
-    };
-    for (const QString &name : nativeCandidates) {
-        const QString found = QStandardPaths::findExecutable(name);
-        if (!found.isEmpty()) {
-            program = found;
-            break;
-        }
-    }
-
-    // 2) WSL 下没有原生浏览器，回退调用 Windows 侧 Edge/Chrome（GPU 原生，WebGL 可用）
-    bool windowsSide = false;
-    if (program.isEmpty() && isWslEnvironment()) {
-        const QStringList winCandidates = {
-            QStringLiteral("/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"),
-            QStringLiteral("/mnt/c/Program Files/Microsoft/Edge/Application/msedge.exe"),
-            QStringLiteral("/mnt/c/Program Files/Google/Chrome/Application/chrome.exe"),
-            QStringLiteral("/mnt/c/Program Files (x86)/Google/Chrome/Application/chrome.exe")
+    // Ubuntu 22.04 工控机默认携带 snap 版 Firefox；先查 PATH，再兜底常见绝对路径
+    QString program = QStandardPaths::findExecutable(QStringLiteral("firefox"));
+    if (program.isEmpty()) {
+        const QStringList candidates = {
+            QStringLiteral("/snap/bin/firefox"),
+            QStringLiteral("/usr/bin/firefox"),
+            QStringLiteral("/usr/local/bin/firefox")
         };
-        for (const QString &path : winCandidates) {
-            if (QFileInfo::exists(path)) {
-                program = path;
-                windowsSide = true;
-                break;
-            }
+        for (const QString &path : candidates) {
+            if (QDir(path).exists()) { program = path; break; }
         }
     }
 
     if (program.isEmpty()) {
-        qWarning("[robot-web] 未找到独立查看器，回退系统浏览器");
+        qWarning("[robot-web] 未找到 Firefox，回退系统默认浏览器");
         QDesktopServices::openUrl(QUrl(url));
         return;
     }
 
-    // Windows 侧经 WSL 端口转发访问服务，用 localhost 更稳
-    QString target = url;
-    if (windowsSide)
-        target.replace(QStringLiteral("127.0.0.1"), QStringLiteral("localhost"));
+    // 独立 profile：与操作工日常 Firefox 的配置/扩展隔离，窗口行为可重复。
+    // snap 版 Firefox 不会自动创建点开头的 profile 目录，必须先 mkpath。
+    const QString profileDir = QDir::homePath() + QLatin1Char('/') + QLatin1String(kViewerProfileDir);
+    QDir().mkpath(profileDir);
 
-    QStringList args;
-    args << QStringLiteral("--app=%1").arg(target)
-         << QStringLiteral("--window-size=1600,900")
-         << QStringLiteral("--disable-pinch");
-    if (!windowsSide)
-        args << QStringLiteral("--user-data-dir=/tmp/robot_viewer");
+    const QStringList args = {
+        QStringLiteral("--profile"), profileDir,
+        QStringLiteral("--new-window"), url
+    };
 
     const bool ok = QProcess::startDetached(program, args);
     if (ok) {
-        qInfo("[robot-web] 独立查看器已启动: %s", qPrintable(program));
+        qInfo("[robot-web] Firefox 独立查看器已启动: %s (%s)",
+              qPrintable(program), qPrintable(url));
         if (m_status_label)
             m_status_label->setText(QStringLiteral("已用独立窗口打开"));
     } else {
-        qWarning("[robot-web] 独立查看器启动失败，回退系统浏览器");
+        qWarning("[robot-web] Firefox 启动失败，回退系统默认浏览器");
         QDesktopServices::openUrl(QUrl(url));
     }
 }

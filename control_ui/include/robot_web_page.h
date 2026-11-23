@@ -3,10 +3,8 @@
  *
  * 设计要点：
  * 1) 页面只保留地址栏与「独立查看器」按钮，不再内嵌 QWebEngineView，
- *    点击后用系统/独立浏览器以无地址栏 app 窗口打开 robot.html；
- * 2) robot.html 内部存在相对路径 fetch('/api/filewatch/*') 与 sample-data.csv 等依赖，
- *    必须走 HTTP 加载，不能用 file://，因此默认地址指向本地点云服务；
- * 3) 现场可用环境变量 STEEL_ROBOT_URL 覆盖默认地址，不必改代码重编。
+ *    点击后用独立 profile 的 Firefox 新窗口打开平台页面（Ubuntu 22.04 工控机）；
+ * 2) 默认地址 http://127.0.0.1:8021 指向本地点云平台，可用环境变量 STEEL_ROBOT_URL 覆盖。
  */
 #ifndef ROBOT_WEB_PAGE_H
 #define ROBOT_WEB_PAGE_H
