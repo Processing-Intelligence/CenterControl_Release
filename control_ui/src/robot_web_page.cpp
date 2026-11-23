@@ -14,7 +14,7 @@
 #include <QFile>
 
 namespace {
-const char *kDefaultRobotUrl = "http://127.0.0.1:8000/robot.html";
+const char *kDefaultRobotUrl = "http://127.0.0.1:8021/robot.html";
 
 // 判断是否运行在 WSL：WSL 里没有原生浏览器，可回退调用 Windows 侧 Edge/Chrome
 bool isWslEnvironment()
