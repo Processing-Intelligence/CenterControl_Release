@@ -242,7 +242,7 @@ uint8_t PLC::ReadRotaryState()
     {
         error.store(true);
     }
-    CC::Log::Info("READ ROTARY STATE ,value is {}",value);
+    CC::Log::Debug("READ ROTARY STATE ,value is {}",value);
     return value;
 }
 
