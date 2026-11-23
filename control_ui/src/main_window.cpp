@@ -732,7 +732,7 @@ int MainWindow::initUI()
     m_pointcloud_page = new PointCloudPage(this);
     ui->stackedWidget->addWidget(m_pointcloud_page);
 
-    // 机器人点云：内嵌 robot.html 的三维点位视图；未装 WebEngine 时降级为系统浏览器打开
+    // 机器人点云：地址栏 + 独立查看器，在系统浏览器 app 窗口中打开 robot.html
     m_robot_web_page = new RobotWebPage(this);
     ui->stackedWidget->addWidget(m_robot_web_page);
 
