@@ -3,7 +3,8 @@
  *
  * 设计要点：
  * 1) 页面只保留地址栏与「独立查看器」按钮，不再内嵌 QWebEngineView，
- *    点击后用独立 profile 的 Firefox kiosk 全屏无边框窗口打开平台页面（Ubuntu 22.04 工控机）；
+ *    点击后用独立 profile 的 Firefox 普通窗口打开平台页面（userChrome 隐藏浏览器工具栏、
+ *    保留系统窗口按钮，可随时最小化切回本程序）（Ubuntu 22.04 工控机）；
  * 2) 默认地址 http://127.0.0.1:8021 指向本地点云平台，可用环境变量 STEEL_ROBOT_URL 覆盖。
  */
 #ifndef ROBOT_WEB_PAGE_H

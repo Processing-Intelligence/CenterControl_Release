@@ -732,7 +732,7 @@ int MainWindow::initUI()
     m_pointcloud_page = new PointCloudPage(this);
     ui->stackedWidget->addWidget(m_pointcloud_page);
 
-    // 机器人点云：地址栏 + 独立查看器（独立 profile 的 Firefox kiosk 全屏无边框窗口，默认平台 8021 根地址）
+    // 机器人点云：地址栏 + 独立查看器（独立 profile 的 Firefox 干净普通窗口，默认平台 8021 根地址）
     m_robot_web_page = new RobotWebPage(this);
     ui->stackedWidget->addWidget(m_robot_web_page);
 
