@@ -12,7 +12,7 @@
 namespace plc{
 class PLC;
 }
-namespace wolif{
+namespace WOLIF{
 namespace strategy{
 
 struct GrindTerminationContext {

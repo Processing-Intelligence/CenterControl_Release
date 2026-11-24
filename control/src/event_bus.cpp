@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <exception>
 
-namespace wolif{
+namespace WOLIF{
 namespace event{
 
 namespace {

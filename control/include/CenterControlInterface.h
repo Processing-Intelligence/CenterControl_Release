@@ -89,7 +89,7 @@ private:
     Tool::ToolMagazine tool;
     std::thread th_handle;
     // 数据采集会话管理器：工艺 GrindUnit/CutUnit 经事件总线驱动其开始/结束
-    std::unique_ptr<wolif::collection::CollectionManager> collection_mgr_;
+    std::unique_ptr<WOLIF::collection::CollectionManager> collection_mgr_;
     std::string get_system_time();
     int16_t auto_motor_pwm = -1000;
     void poll_error();

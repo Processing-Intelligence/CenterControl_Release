@@ -21,7 +21,7 @@
 
 namespace fs = std::filesystem;
 
-namespace wolif {
+namespace WOLIF {
 namespace collection {
 
 namespace {
@@ -742,4 +742,4 @@ int64_t CollectionManager::steadyNowMs()
 }
 
 } // namespace collection
-} // namespace wolif
+} // namespace WOLIF

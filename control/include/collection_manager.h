@@ -39,23 +39,23 @@
 #include "event_bus.h"
 #include "events.h"
 
-namespace wolif {
+namespace WOLIF {
 namespace collection {
 
-// Event types live in wolif::event; alias them for this namespace.
-using wolif::event::CollectionAbortReason;
-using wolif::event::CollectionCommittedEvent;
-using wolif::event::CollectionKind;
-using wolif::event::CollectionStartedEvent;
-using wolif::event::CollectionAbortedEvent;
-using wolif::event::DeviceOfflineEvent;
-using wolif::event::DeviceOnlineEvent;
-using wolif::event::EstopEvent;
-using wolif::event::NodeStateEvent;
-using wolif::event::PauseEvent;
-using wolif::event::ProcessFinishedEvent;
-using wolif::event::ProcessStateEvent;
-using wolif::event::SubscriptionHandle;
+// Event types live in WOLIF::event; alias them for this namespace.
+using WOLIF::event::CollectionAbortReason;
+using WOLIF::event::CollectionCommittedEvent;
+using WOLIF::event::CollectionKind;
+using WOLIF::event::CollectionStartedEvent;
+using WOLIF::event::CollectionAbortedEvent;
+using WOLIF::event::DeviceOfflineEvent;
+using WOLIF::event::DeviceOnlineEvent;
+using WOLIF::event::EstopEvent;
+using WOLIF::event::NodeStateEvent;
+using WOLIF::event::PauseEvent;
+using WOLIF::event::ProcessFinishedEvent;
+using WOLIF::event::ProcessStateEvent;
+using WOLIF::event::SubscriptionHandle;
 
 /// Number of metric columns written to CSV, in fixed column order.
 /// process_force is one column fed by either grinding_force or cutting_force
@@ -222,6 +222,6 @@ private:
 };
 
 } // namespace collection
-} // namespace wolif
+} // namespace WOLIF
 
 #endif // __WOLIF_CENTER_CONTROL_COLLECTION_MANAGER_H__

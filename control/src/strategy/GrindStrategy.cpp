@@ -2,7 +2,7 @@
 #include "flexiv.h"
 #include "cc_log.h"
 
-uint8_t wolif::strategy::InnerDiscRiserLaserCorrectionGrindTerminationStrategy::execute(const GrindTerminationContext &ctx)
+uint8_t WOLIF::strategy::InnerDiscRiserLaserCorrectionGrindTerminationStrategy::execute(const GrindTerminationContext &ctx)
 {
     return ::GetGrindTerminationSignal17(ctx.ref_pos,
         ctx.termination,
@@ -14,7 +14,7 @@ uint8_t wolif::strategy::InnerDiscRiserLaserCorrectionGrindTerminationStrategy::
         ctx.non_line_points);
 }
 
-uint8_t wolif::strategy::DefaultGrindTerminationStrategy::execute(const GrindTerminationContext &ctx)
+uint8_t WOLIF::strategy::DefaultGrindTerminationStrategy::execute(const GrindTerminationContext &ctx)
 {
     // 默认策略复用既有 flexiv 打磨终止判定（modbus 轮询、参考轨迹缩短/找段、
     // python 去除量校核、临时落盘等）。该实现内部依赖 flexiv.cpp 的 static 工具与
@@ -34,7 +34,7 @@ uint8_t wolif::strategy::DefaultGrindTerminationStrategy::execute(const GrindTer
 }
 
 
-void wolif::strategy::GrindTerminationStrategyPool::init()
+void WOLIF::strategy::GrindTerminationStrategyPool::init()
 {
     bool ok_default = addStrategy(DefaultGrindTerminationStrategy::getId(),
                 std::make_unique<DefaultGrindTerminationStrategy>());
@@ -44,7 +44,7 @@ void wolif::strategy::GrindTerminationStrategyPool::init()
                   ok_default ? 1 : 0, ok_laser17 ? 1 : 0);
 }
 
-wolif::strategy::GrindTerminationStrategy *wolif::strategy::GrindTerminationStrategyPool::produce(int32_t data)
+WOLIF::strategy::GrindTerminationStrategy *WOLIF::strategy::GrindTerminationStrategyPool::produce(int32_t data)
 {
     if(data != 56){
         CC::Log::Debug("[strategy] programNum={} 选用默认打磨终止策略 id=1", data);
@@ -59,7 +59,7 @@ wolif::strategy::GrindTerminationStrategy *wolif::strategy::GrindTerminationStra
     return it->second.get();
 }
 
-bool wolif::strategy::GrindTerminationStrategyPool::addStrategy(int id, std::unique_ptr<GrindTerminationStrategy> s)
+bool WOLIF::strategy::GrindTerminationStrategyPool::addStrategy(int id, std::unique_ptr<GrindTerminationStrategy> s)
 {
     if (s == nullptr) {
         CC::Log::Warn("[strategy] addStrategy 拒绝空策略 id={}", id);

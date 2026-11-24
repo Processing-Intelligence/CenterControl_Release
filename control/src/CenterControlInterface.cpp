@@ -150,15 +150,15 @@ bool CenterControl::Init(int log_leve)
     }
     dplc.SetPreSwappedMode(true);
     // 事件总线与采集会话装配：总线只跑低频控制事件，高频遥测在管理器内部队列流转
-    wolif::event::SetEventExceptionSink([](const std::string& msg) {
+    WOLIF::event::SetEventExceptionSink([](const std::string& msg) {
         CC::Log::Error("event bus handler exception: {}", msg);
     });
     i_Event_Bus.start();
-    collection_mgr_ = std::make_unique<wolif::collection::CollectionManager>(dplc);
+    collection_mgr_ = std::make_unique<WOLIF::collection::CollectionManager>(dplc);
     collection_mgr_->start();
     CC::Log::Info("Init: CollectionManager started");
     CC::Log::Info("Init: GrindTerminationStrategyPool");
-    wolif::strategy::GrindTerminationStrategyPool::instance().init();
+    WOLIF::strategy::GrindTerminationStrategyPool::instance().init();
     CC::Log::Info("Init:finish"); 
     return true;
 }
@@ -538,7 +538,7 @@ int CenterControl::GrindUnit(int32_t data)
     WaitPLC(FlexivState,4,TOS);
     // 设备确认进入打磨态：开启采集会话（实际加工即将开始）
     {
-        wolif::event::ProcessStateEvent se;
+        WOLIF::event::ProcessStateEvent se;
         se.source = "process";
         se.unit = "grind";
         se.state = 1; // RUNNING
@@ -552,7 +552,7 @@ int CenterControl::GrindUnit(int32_t data)
     if(IsRun){
         //flexiv data deal
         DIST(CC::Log::Debug("GrindUnit:GetGrindTerminationSignal()"));
-        wolif::strategy::GrindTerminationContext gt_ctx  {
+        WOLIF::strategy::GrindTerminationContext gt_ctx  {
             ref_pos,
             cdata.GrindTermination(data),
             error_correction_type,
@@ -563,7 +563,7 @@ int CenterControl::GrindUnit(int32_t data)
             non_line_points
         };
         
-        auto* strategy = wolif::strategy::GrindTerminationStrategyPool::instance().produce(data);
+        auto* strategy = WOLIF::strategy::GrindTerminationStrategyPool::instance().produce(data);
         if(strategy == nullptr){
             DIST(CC::Log::Error("data = {} hasn ' t been registered", data));
             return GetCmdState();
@@ -581,7 +581,7 @@ int CenterControl::GrindUnit(int32_t data)
     }
     if(sig == 3){
         //flexiv modbus connect error：采集会话按异常中止归档
-        wolif::event::ProcessFinishedEvent fe;
+        WOLIF::event::ProcessFinishedEvent fe;
         fe.source = "process";
         fe.success = false;
         fe.error_msg = "grind flexiv modbus connection error";
@@ -623,7 +623,7 @@ int CenterControl::GrindUnit(int32_t data)
     WaitPLC(FunctionState,0,TOS);
     // 打磨工艺收尾：正常结束采集会话（若已因异常中止，管理器内部幂等忽略）
     {
-        wolif::event::ProcessStateEvent se;
+        WOLIF::event::ProcessStateEvent se;
         se.source = "process";
         se.unit = "grind";
         se.state = 0; // IDLE
@@ -659,7 +659,7 @@ int CenterControl::CutUnit(int32_t data)
     WaitPLC(FlexivState,5,TOS);
     // 设备确认进入切削态：开启采集会话（实际加工即将开始）
     {
-        wolif::event::ProcessStateEvent se;
+        WOLIF::event::ProcessStateEvent se;
         se.source = "process";
         se.unit = "cut";
         se.state = 1; // RUNNING
@@ -674,7 +674,7 @@ int CenterControl::CutUnit(int32_t data)
     }
     if(sig == 3){
         //flexiv modbus connect error：采集会话按异常中止归档
-        wolif::event::ProcessFinishedEvent fe;
+        WOLIF::event::ProcessFinishedEvent fe;
         fe.source = "process";
         fe.success = false;
         fe.error_msg = "cut flexiv modbus connection error";
@@ -715,7 +715,7 @@ int CenterControl::CutUnit(int32_t data)
     WaitPLC(FunctionState,0,TOS);
     // 切削工艺收尾：正常结束采集会话（若已因异常中止，管理器内部幂等忽略）
     {
-        wolif::event::ProcessStateEvent se;
+        WOLIF::event::ProcessStateEvent se;
         se.source = "process";
         se.unit = "cut";
         se.state = 0; // IDLE
@@ -1158,7 +1158,7 @@ void CenterControl::poll_error()
             dplc.Close();
             // 链路断开：通知采集管理器启动断连计时（超时未恢复则异常中止会话）
             {
-                wolif::event::DeviceOfflineEvent oe;
+                WOLIF::event::DeviceOfflineEvent oe;
                 oe.source = "poll_error";
                 oe.device = "plc";
                 oe.reason = "link error";
@@ -1183,7 +1183,7 @@ void CenterControl::poll_error()
             {
                 CC::Log::Info("poll_error:dplc.Open() finish");
                 // 链路恢复：取消断连计时，会话若仍存活则继续
-                wolif::event::DeviceOnlineEvent on;
+                WOLIF::event::DeviceOnlineEvent on;
                 on.source = "poll_error";
                 on.device = "plc";
                 i_Event_Bus.publish(on.kTopic, on);
@@ -1201,7 +1201,7 @@ void CenterControl::poll_error()
                     {
                         CC::Log::Info("poll_error:SetCmd(3),error is {}",ret);
                         // 设备故障/急停：异常中止当前采集会话（仅故障首次生效时发一次）
-                        wolif::event::EstopEvent ee;
+                        WOLIF::event::EstopEvent ee;
                         ee.active = true;
                         ee.source = "plc";
                         i_Event_Bus.publish(ee.kTopic, ee);
@@ -1226,7 +1226,7 @@ void CenterControl::poll_error()
                     if (!session_active)
                     {
                         CC::Log::Warn("poll_error: fallback process start (func_state={},unit={})", fs, unit);
-                        wolif::event::ProcessStateEvent se;
+                        WOLIF::event::ProcessStateEvent se;
                         se.source = "poll_error";
                         se.unit = unit;
                         se.state = 1;
@@ -1238,7 +1238,7 @@ void CenterControl::poll_error()
                     if (session_active && !last_unit.empty())
                     {
                         CC::Log::Warn("poll_error: fallback process end (func_state=0,unit={})", last_unit);
-                        wolif::event::ProcessStateEvent se;
+                        WOLIF::event::ProcessStateEvent se;
                         se.source = "poll_error";
                         se.unit = last_unit;
                         se.state = 0;

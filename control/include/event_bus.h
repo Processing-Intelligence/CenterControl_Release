@@ -19,9 +19,9 @@
 #include <vector>
 
 /// Shorthand for the global event bus singleton.
-#define i_Event_Bus wolif::event::EventBus::instance()
+#define i_Event_Bus WOLIF::event::EventBus::instance()
 
-namespace wolif {
+namespace WOLIF {
 namespace event {
 
 /// Optional sink for exceptions escaping event handlers. Install once at
@@ -215,6 +215,6 @@ private:
 };
 
 } // namespace event
-} // namespace wolif
+} // namespace WOLIF
 
 #endif

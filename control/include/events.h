@@ -31,7 +31,7 @@
 #include <string>
 #include <vector>
 
-namespace wolif {
+namespace WOLIF {
 namespace event {
 
 // ============================================================================
@@ -830,6 +830,6 @@ inline constexpr const char* kCollectionAborted   = CollectionAbortedEvent::kTop
 } // namespace topic
 
 } // namespace event
-} // namespace wolif
+} // namespace WOLIF
 
 #endif // __WOLIF_COMMON_EVENT_EVENTS_H__
