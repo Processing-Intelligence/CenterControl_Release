@@ -1161,10 +1161,11 @@ uint8_t GetGrindTerminationSignal(const std::vector<std::vector<double>> &ref_po
             ///////////////////////////////////////
             count++;
             std::string dir = std::string("./depend/"+std::to_string(type)+"/tmp/");
-            std::string line_points_dir = dir + _get_time() + "/";
-            std::filesystem::path p = line_points_dir;
-            std::filesystem::create_directories(p);
-            std::string line_points_file_name = line_points_dir + std::to_string(count)+".csv";
+            // std::string line_points_dir = dir + _get_time() + "/";
+            // std::filesystem::path p = line_points_dir;
+            // std::filesystem::create_directories(p);
+            // std::string line_points_file_name = line_points_dir + std::to_string(count)+".csv";
+            std::string line_points_file_name = dir + std::to_string(count)+".csv";
             _save_vector(line_points_file_name, tmp);
             if (count>1)
             {
