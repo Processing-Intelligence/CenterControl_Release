@@ -157,6 +157,12 @@ bool CenterControl::Init(int log_leve)
     collection_mgr_ = std::make_unique<WOLIF::collection::CollectionManager>(dplc);
     collection_mgr_->start();
     CC::LogUpper::Info("Init: CollectionManager started");
+    // web 工艺进度上报器：与采集管理器同层订阅事件总线，独立线程弱依赖上报
+    process_reporter_ = std::make_unique<WOLIF::report::ProcessEventReporter>(
+        [this]() { return this->CountGrindCutSteps(); },
+        [this]() { return this->GetProcessIndex(); });
+    process_reporter_->start();
+    CC::LogUpper::Info("Init: ProcessEventReporter started");
     CC::LogUpper::Info("Init: GrindTerminationStrategyPool");
     WOLIF::strategy::GrindTerminationStrategyPool::instance().init();
     CC::LogUpper::Info("Init:finish"); 
@@ -171,6 +177,12 @@ void CenterControl::Close()
     {
         collection_mgr_->shutdown();
         collection_mgr_.reset();
+    }
+    // 先停上报线程并退订，再停事件总线，避免向已停总线投递
+    if (process_reporter_)
+    {
+        process_reporter_->shutdown();
+        process_reporter_.reset();
     }
     i_Event_Bus.stop();
     if (th_handle.joinable())
@@ -216,6 +228,21 @@ int CenterControl::GetCmdState()
 int CenterControl::GetProcessIndex()
 {
     return process_index;
+}
+
+// 统计整条 RunList 中打磨(4)/切削(5)工序条数，作为 web 进度条分母
+int CenterControl::CountGrindCutSteps()
+{
+    int count = 0;
+    for (uint32_t i = 0; i < cdata.ProcessFlowNum; ++i)
+    {
+        int flow_type = cdata.ProcessFlowType(i);
+        if (flow_type == 4 || flow_type == 5)
+        {
+            ++count;
+        }
+    }
+    return count;
 }
 
 uint8_t CenterControl::GetRunState()

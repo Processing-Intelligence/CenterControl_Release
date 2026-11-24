@@ -25,6 +25,7 @@
 #include "Configure.h"
 #include "ToolMagazine.h"
 #include "collection_manager.h"
+#include "process_event_reporter.h"
 #include <thread>
 #include <ctime>
 #include <vector>
@@ -48,6 +49,8 @@ public:
     void SetCmd(int cmd);
     int GetCmdState();
     int GetProcessIndex();
+    // RunList 中打磨(type=4)/切削(type=5)单元总数，供 web 进度条做分母
+    int CountGrindCutSteps();
     uint8_t GetRunState();
     uint8_t GetError();
     int RunList(int list_pos=0);
@@ -90,6 +93,8 @@ private:
     std::thread th_handle;
     // 数据采集会话管理器：工艺 GrindUnit/CutUnit 经事件总线驱动其开始/结束
     std::unique_ptr<WOLIF::collection::CollectionManager> collection_mgr_;
+    // 工艺事件 web 上报器：弱依赖外部可视化后端，离线/超时只丢事件不影响工艺
+    std::unique_ptr<WOLIF::report::ProcessEventReporter> process_reporter_;
     std::string get_system_time();
     int16_t auto_motor_pwm = -1000;
     void poll_error();
