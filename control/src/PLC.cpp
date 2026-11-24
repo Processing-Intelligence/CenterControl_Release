@@ -1,6 +1,6 @@
 
 #include "PLC.h"
-#include "cc_log.h"
+#include "cc_log_upper.h"
 
 namespace plc{
 
@@ -142,7 +142,7 @@ bool PLC::_reconnectLocked()
     {
         error.store(false);
         _last_reconnect_tp = std::chrono::steady_clock::now();
-        CC::Log::Info("PLC reconnect ok: ip={}, host_little_endian={}, pre_swapped_mode={}",
+        CC::LogUpper::Info("PLC reconnect ok: ip={}, host_little_endian={}, pre_swapped_mode={}",
                       _ip, IsHostLittleEndian(), _pre_swapped_mode.load());
         return true;
     }
@@ -176,7 +176,7 @@ bool PLC::Open(std::string ip, int rack, int slot)
     {
         error.store(false);
         // 启动即打印端序与解析模式，现场可直接在日志中核对数值解释方式
-        CC::Log::Info("PLC connect ok: ip={}, rack={}, slot={}, host_little_endian={}, pre_swapped_mode={}",
+        CC::LogUpper::Info("PLC connect ok: ip={}, rack={}, slot={}, host_little_endian={}, pre_swapped_mode={}",
                       _ip, _rack, _slot, IsHostLittleEndian(), _pre_swapped_mode.load());
         return true;
     }
@@ -242,7 +242,7 @@ uint8_t PLC::ReadRotaryState()
     {
         error.store(true);
     }
-    CC::Log::Debug("READ ROTARY STATE ,value is {}",value);
+    CC::LogUpper::Debug("READ ROTARY STATE ,value is {}",value);
     return value;
 }
 

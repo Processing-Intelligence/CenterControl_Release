@@ -19,7 +19,7 @@
 
 #include "Configure.h"
 #include "srlink.h"
-#include "cc_log.h"
+#include "cc_log_upper.h"
 #define InvalidData -1000000000
 
 static std::string _srlink_get_time()
@@ -77,11 +77,11 @@ static std::tuple<std::vector<int>, std::vector<int>> run_command(const std::str
                     values.push_back(std::stoi(token)); // 转换为整数并存储
                 } catch (const std::invalid_argument& e) {
                     // 如果无法转换为整数，则忽略此项
-                    CC::Log::Warn("[srlink] 脚本输出含无法解析为整数的字段: {}", token);
+                    CC::LogUpper::Warn("[srlink] 脚本输出含无法解析为整数的字段: {}", token);
                 }
             }
         } else {
-            CC::Log::Warn("[srlink] 未在大括号内找到有效数据");
+            CC::LogUpper::Warn("[srlink] 未在大括号内找到有效数据");
         }
     }
 
@@ -103,11 +103,11 @@ static std::tuple<std::vector<int>, std::vector<int>> run_command(const std::str
                     values2.push_back(std::stoi(token)); // 转换为整数并存储
                 } catch (const std::invalid_argument& e) {
                     // 如果无法转换为整数，则忽略此项
-                    CC::Log::Warn("[srlink] 脚本输出含无法解析为整数的字段: {}", token);
+                    CC::LogUpper::Warn("[srlink] 脚本输出含无法解析为整数的字段: {}", token);
                 }
             }
         } else {
-            CC::Log::Warn("[srlink] 未在中括号内找到有效数据");
+            CC::LogUpper::Warn("[srlink] 未在中括号内找到有效数据");
         }
     }
 
@@ -172,12 +172,12 @@ static int __save_data(std::vector<int> &data,std::string file)
             outputFile << "\n"; 
             outputFile.close();
         } else {
-            CC::Log::Error("[srlink] 无法打开文件: {}", file);
+            CC::LogUpper::Error("[srlink] 无法打开文件: {}", file);
             return -1;
         }
 
     } catch (const std::exception& e) {
-        CC::Log::Error("[srlink] CSV 处理异常: {}", e.what());
+        CC::LogUpper::Error("[srlink] CSV 处理异常: {}", e.what());
         return 1;
     }
     return 0;
@@ -199,12 +199,12 @@ static int __save_data(std::vector<double> &data,std::string file)
             outputFile << "\n"; 
             outputFile.close();
         } else {
-            CC::Log::Error("[srlink] 无法打开文件: {}", file);
+            CC::LogUpper::Error("[srlink] 无法打开文件: {}", file);
             return -1;
         }
 
     } catch (const std::exception& e) {
-        CC::Log::Error("[srlink] CSV 处理异常: {}", e.what());
+        CC::LogUpper::Error("[srlink] CSV 处理异常: {}", e.what());
         return 1;
     }
     return 0;
@@ -232,7 +232,7 @@ static void EulerZYX2Rotation(const double eulerZ, const double eulerY, const do
 
 void CameraOfflineCallBack(int dwDeviceId, int cmd)
 {
-    CC::Log::Warn("[srlink] 相机设备离线 deviceId={} cmd={}", dwDeviceId, cmd);
+    CC::LogUpper::Warn("[srlink] 相机设备离线 deviceId={} cmd={}", dwDeviceId, cmd);
 }
 
 static std::vector<int> split_ip(const std::string& ip) {
@@ -270,7 +270,7 @@ std::tuple<int, int> GetLink(const std::string &ip,double mapcoeff,double mapcoe
         if (ret != 0)
         {
             res=-1;
-            CC::Log::Error("[srlink] SR7IF_EthernetOpenExt 连接相机失败 error code={}", ret);
+            CC::LogUpper::Error("[srlink] SR7IF_EthernetOpenExt 连接相机失败 error code={}", ret);
             return std::make_tuple(res, 0);
         }
     
@@ -286,7 +286,7 @@ std::tuple<int, int> GetLink(const std::string &ip,double mapcoeff,double mapcoe
         if (ret != 0)
         {
             res=-2;
-            CC::Log::Error("[srlink] SR7IF_GetSingleProfile 取轮廓失败 error code={}", ret);
+            CC::LogUpper::Error("[srlink] SR7IF_GetSingleProfile 取轮廓失败 error code={}", ret);
             break;
         }
         sleep(1);
@@ -324,7 +324,7 @@ std::tuple<int, int> GetLink(const std::string &ip,double mapcoeff,double mapcoe
     if (ret != 0)
     {
         res=-3;
-        CC::Log::Warn("[srlink] SR7IF_CommClose 关闭通信失败 error code={}", ret);
+        CC::LogUpper::Warn("[srlink] SR7IF_CommClose 关闭通信失败 error code={}", ret);
     }
     if (NULL!=heightdata) delete heightdata;
     if (NULL!=encoderdata) delete encoderdata;
@@ -356,7 +356,7 @@ std::tuple<int, std::vector<std::vector<double>>> GetLinkForErrorCorrection(cons
         if (ret != 0)
         {
             res=-1;
-            CC::Log::Error("[srlink] SR7IF_EthernetOpenExt 连接相机失败 error code={}", ret);
+            CC::LogUpper::Error("[srlink] SR7IF_EthernetOpenExt 连接相机失败 error code={}", ret);
             return std::make_tuple(res, out_pos);
         }
     
@@ -372,7 +372,7 @@ std::tuple<int, std::vector<std::vector<double>>> GetLinkForErrorCorrection(cons
         if (ret != 0)
         {
             res=-2;
-            CC::Log::Error("[srlink] SR7IF_GetSingleProfile 取轮廓失败 error code={}", ret);
+            CC::LogUpper::Error("[srlink] SR7IF_GetSingleProfile 取轮廓失败 error code={}", ret);
             break;
         }
         double x_interval =SR7IF_ProfileData_XPitch(DEVICE_ID,nullptr);
@@ -424,12 +424,12 @@ std::tuple<int, std::vector<std::vector<double>>> GetLinkForErrorCorrection(cons
         double p[3]={coordinate[0],coordinate[1],coordinate[2]};
         EulerZYX2Rotation(coordinate[5], coordinate[4], coordinate[3],&(r[0][0]));
 
-        CC::Log::Debug("[srlink] ========标定齐次矩阵========");
-        CC::Log::Debug("[srlink] 矩阵行1 {},{},{},{}", r[0][0],r[0][1],r[0][2],p[0]);
-        CC::Log::Debug("[srlink] 矩阵行2 {},{},{},{}", r[1][0],r[1][1],r[1][2],p[1]);
-        CC::Log::Debug("[srlink] 矩阵行3 {},{},{},{}", r[2][0],r[2][1],r[2][2],p[2]);
-        CC::Log::Debug("[srlink] 矩阵行4 {},{},{},{}", 0.0,0.0,0.0,1.0);
-        CC::Log::Debug("[srlink] ==========================");
+        CC::LogUpper::Debug("[srlink] ========标定齐次矩阵========");
+        CC::LogUpper::Debug("[srlink] 矩阵行1 {},{},{},{}", r[0][0],r[0][1],r[0][2],p[0]);
+        CC::LogUpper::Debug("[srlink] 矩阵行2 {},{},{},{}", r[1][0],r[1][1],r[1][2],p[1]);
+        CC::LogUpper::Debug("[srlink] 矩阵行3 {},{},{},{}", r[2][0],r[2][1],r[2][2],p[2]);
+        CC::LogUpper::Debug("[srlink] 矩阵行4 {},{},{},{}", 0.0,0.0,0.0,1.0);
+        CC::LogUpper::Debug("[srlink] ==========================");
 
         for (size_t i=0;i<data_index.size();i++)
         {
@@ -439,7 +439,7 @@ std::tuple<int, std::vector<std::vector<double>>> GetLinkForErrorCorrection(cons
             pw[1]=r[1][0]*tmp[0]+r[1][1]*tmp[1]+r[1][2]*tmp[2]+p[1];
             pw[2]=r[2][0]*tmp[0]+r[2][1]*tmp[1]+r[2][2]*tmp[2]+p[2];
             out_pos.push_back(pw);
-            CC::Log::Debug("[srlink] 点{} 世界坐标({},{},{}) 局部坐标({},{},{})", i,pw[0],pw[1],pw[2],tmp[0],tmp[1],tmp[2]);
+            CC::LogUpper::Debug("[srlink] 点{} 世界坐标({},{},{}) 局部坐标({},{},{})", i,pw[0],pw[1],pw[2],tmp[0],tmp[1],tmp[2]);
         }
 /*
         switch (type)
@@ -480,7 +480,7 @@ std::tuple<int, std::vector<std::vector<double>>> GetLinkForErrorCorrection(cons
     if (ret != 0)
     {
         res=-3;
-        CC::Log::Warn("[srlink] SR7IF_CommClose 关闭通信失败 error code={}", ret);
+        CC::LogUpper::Warn("[srlink] SR7IF_CommClose 关闭通信失败 error code={}", ret);
     }
     if (NULL!=heightdata) delete heightdata;
     if (NULL!=encoderdata) delete encoderdata;

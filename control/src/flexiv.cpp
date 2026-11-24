@@ -22,7 +22,7 @@
 #include <atomic>
 #include <ctime>
 #include <limits>
-#include "cc_log.h"
+#include "cc_log_upper.h"
 #include "PLC.h"
 
 
@@ -300,18 +300,18 @@ static bool ReconnectModbus()
 
     // 10s 连接超时预检测：目标不可达直接判失败，避免 modbus_connect 阻塞系统默认 ~2 分钟
     // if (tcp_check_reachable(g_modbus_ip, g_modbus_port, 10000) != 0) {
-    //     CC::Log::Error("[modbus] reach-check FAILED (timeout 10s), skip connect");
+    //     CC::LogUpper::Error("[modbus] reach-check FAILED (timeout 10s), skip connect");
     //     return false;
     // }
 
     ctx = modbus_new_tcp(g_modbus_ip.c_str(), g_modbus_port);
-    if (!ctx) { CC::Log::Error("[modbus] modbus_new_tcp FAILED"); return false; }
+    if (!ctx) { CC::LogUpper::Error("[modbus] modbus_new_tcp FAILED"); return false; }
 
     // struct timeval tv = {1, 0};                // 响应超时 1s
     // modbus_set_response_timeout(ctx, &tv);     // 必须在 connect 前设置，每次 connect 自动应用
 
     if (modbus_connect(ctx) == -1) {
-        CC::Log::Error("[modbus] connect FAILED err={}", modbus_strerror(errno));
+        CC::LogUpper::Error("[modbus] connect FAILED err={}", modbus_strerror(errno));
         modbus_free(ctx); ctx = NULL;
         return false;
     }
@@ -326,12 +326,12 @@ static int ModbusRead(int addr, int nb, uint16_t *dest)
     int rc = -1;
     for (int retry = 0; retry <= 3 && rc == -1; ++retry) {
         if (retry > 0) {
-            CC::Log::Warn("[modbus] read FAILED, reconnect attempt {}/3", retry);
+            CC::LogUpper::Warn("[modbus] read FAILED, reconnect attempt {}/3", retry);
             if (!ReconnectModbus()) break;
         }
         rc = modbus_read_registers(ctx, addr, nb, dest);
     }
-    if (rc == -1) CC::Log::Error("[modbus] read FAILED err={}", modbus_strerror(errno));
+    if (rc == -1) CC::LogUpper::Error("[modbus] read FAILED err={}", modbus_strerror(errno));
     return rc;
 }
 
@@ -340,16 +340,16 @@ static int ModbusWrite(int addr, int nb, const uint16_t *data)
     if (is_stop.load()) return -1;
     int rc = -1;
     for (int retry = 0; retry <= 3 && rc == -1; ++retry) {
-        CC::Log::Info("before modbus read count : {}, time :{}",retry, _get_time());
+        CC::LogUpper::Info("before modbus read count : {}, time :{}",retry, _get_time());
         if (retry > 0) {
-            CC::Log::Warn("[modbus] write FAILED, reconnect attempt {}/3", retry);
+            CC::LogUpper::Warn("[modbus] write FAILED, reconnect attempt {}/3", retry);
             if (!ReconnectModbus()) break;
         }
         rc = modbus_write_registers(ctx, addr, nb, data);
-        CC::Log::Info("modbus read finish, count : {}, time :{}",retry, _get_time());
-        if (rc == -1) CC::Log::Error("[modbus] write FAILED err={}", modbus_strerror(errno));
+        CC::LogUpper::Info("modbus read finish, count : {}, time :{}",retry, _get_time());
+        if (rc == -1) CC::LogUpper::Error("[modbus] write FAILED err={}", modbus_strerror(errno));
     }
-    if (rc == -1) CC::Log::Error("[modbus] write FAILED err={}", modbus_strerror(errno));
+    if (rc == -1) CC::LogUpper::Error("[modbus] write FAILED err={}", modbus_strerror(errno));
     return rc;
 }
 
@@ -366,7 +366,7 @@ int OpenModbus(std::string ip,int port) {
             is_stop.store(false);
             return 0;
         }
-        CC::Log::Warn("[modbus] OpenModbus attempt {}/3 FAILED", attempt);
+        CC::LogUpper::Warn("[modbus] OpenModbus attempt {}/3 FAILED", attempt);
         if (attempt < 3) std::this_thread::sleep_for(std::chrono::seconds(1));
     }
     return -1;
@@ -1106,13 +1106,13 @@ uint8_t GetGrindTerminationSignal(const std::vector<std::vector<double>> &ref_po
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
         uint16_t flag=0;
         
-        //CC::Log::Info("modbus start read 168, tm is {}",_get_time());
+        //CC::LogUpper::Info("modbus start read 168, tm is {}",_get_time());
         if (ModbusRead(168, 1, &flag) == -1)
         {
             //std::cerr << "Read failed: " << modbus_strerror(errno) << "\n";
             return 3;
         }
-        //CC::Log::Info("modbus start read 168 finish, tm is {}",_get_time());
+        //CC::LogUpper::Info("modbus start read 168 finish, tm is {}",_get_time());
         if(non_line_points && p_plc != nullptr && p_plc->ReadFlexivState() == 0) break;
         line_points.clear();
         while ((0x0001&flag)&&!is_stop.load()&&(0==stop_state.load()||2==stop_state.load()))
@@ -1172,13 +1172,13 @@ uint8_t GetGrindTerminationSignal(const std::vector<std::vector<double>> &ref_po
                 double dis=run_command("python3 ./depend/"+std::to_string(type)+"/Terminatio"+std::to_string(type)+".py ./depend/"+std::to_string(type)+"/tmp/1.csv ./depend/"+std::to_string(type)+"/tmp/"+ std::to_string(count)+".csv");
                 if(!non_line_points)
                 {
-                    CC::Log::Debug("实际打磨去除量:{},目标打磨去除量:{} + {}\n",dis,out_avg_dist,gtc);
+                    CC::LogUpper::Debug("实际打磨去除量:{},目标打磨去除量:{} + {}\n",dis,out_avg_dist,gtc);
                     if (dis>(out_avg_dist-gtc))
                     {
                         break;
                     }
                 }else {
-                    CC::Log::Debug("实际打磨去除量： {}", dis);
+                    CC::LogUpper::Debug("实际打磨去除量： {}", dis);
                 }
                 
             }
@@ -1272,7 +1272,7 @@ uint8_t GetGrindTerminationSignal17(
         return 3;
     }
     size_t pair_count = ref_pos.size()/2;                 // 点对组数(4)
-    CC::Log::Info("offset is x{} y{}" ,offset[0], offset[1]);
+    CC::LogUpper::Info("offset is x{} y{}" ,offset[0], offset[1]);
     double effective_target = plan.target - GRIND17_TARGET_FIXED;
 
     _save_vector_vector("./tmp/ref_pos.csv", ref_pos);
@@ -1292,11 +1292,11 @@ uint8_t GetGrindTerminationSignal17(
     size_t seg = 0;
 
     // 初始下发第 1 组点对（使用 offset 补偿后的点）
-    CC::Log::Info("origin point : start_x = {} y = {} z{} end x = {} y = {} z={}",
+    CC::LogUpper::Info("origin point : start_x = {} y = {} z{} end x = {} y = {} z={}",
         ref_pos[0][0],ref_pos[0][1],ref_pos[0][2],
         ref_pos[1][0],ref_pos[1][1],ref_pos[1][2]);
     if (writeGrindPointPair(ref_pos_mod[0], ref_pos_mod[1]) == -1) { return 3; }
-    CC::Log::Info("after calibration point : start_x = {} y = {} z{} end x = {} y = {} z={}",
+    CC::LogUpper::Info("after calibration point : start_x = {} y = {} z{} end x = {} y = {} z={}",
         ref_pos_mod[0][0],ref_pos_mod[0][1],ref_pos_mod[0][2],
         ref_pos_mod[1][0],ref_pos_mod[1][1],ref_pos_mod[1][2]);
     std::vector<Vec3> line_points;
@@ -1352,7 +1352,7 @@ uint8_t GetGrindTerminationSignal17(
                 double removal = std::abs(signed_dis);
                 double next_thr = (seg+1<plan.distances.size()) ? plan.distances[seg+1]
                                                                 : effective_target;
-                CC::Log::Debug("实际打磨去除量:{},实际目标:{},当前段:{},下段切换阈值:{}",
+                CC::LogUpper::Debug("实际打磨去除量:{},实际目标:{},当前段:{},下段切换阈值:{}",
                     removal, effective_target, seg+1, next_thr);
 
                 // 判断1：达到实际目标 → 完成跳出（加 1e-9 容差，规避 target-固定值 的浮点表示误差）
@@ -1365,16 +1365,16 @@ uint8_t GetGrindTerminationSignal17(
                        removal > plan.distances[seg+1]) {
                     seg++;
                 }
-                CC::Log::Info("origin point : start_x = {} y = {} z{} end x = {} y = {} z={}",
+                CC::LogUpper::Info("origin point : start_x = {} y = {} z{} end x = {} y = {} z={}",
                     ref_pos[2*seg][0],ref_pos[2*seg][1],ref_pos[2*seg][2],
                     ref_pos[2*seg + 1][0],ref_pos[2*seg + 1][1],ref_pos[2*seg + 1][2]);
                 if (seg != old_seg) {
                     if (writeGrindPointPair(ref_pos_mod[2*seg], ref_pos_mod[2*seg+1]) == -1) {
                         return 3;
                     }
-                    CC::Log::Debug("跳级切换到第 {} 组点对(原第 {} 组)", seg+1, old_seg+1);
+                    CC::LogUpper::Debug("跳级切换到第 {} 组点对(原第 {} 组)", seg+1, old_seg+1);
                 }
-                CC::Log::Info("after calibration point : start_x = {} y = {} z{} end x = {} y = {} z={}",
+                CC::LogUpper::Info("after calibration point : start_x = {} y = {} z{} end x = {} y = {} z={}",
                     ref_pos_mod[2*seg][0],ref_pos_mod[2*seg][1],ref_pos_mod[2*seg][2],
                     ref_pos_mod[2*seg + 1][0],ref_pos_mod[2*seg + 1][1],ref_pos_mod[2*seg + 1][2]);
             }
@@ -1444,10 +1444,10 @@ uint8_t GetCutTerminationSignal(double ctc,std::atomic<int> &stop_state)
             // double z=ConvertToFloatUsingPointer(data[0], data[1]);
 
             if (ModbusRead(108, 6, data) == -1) {
-                CC::Log::Error("[modbus] read FAILED err={}", modbus_strerror(errno));
+                CC::LogUpper::Error("[modbus] read FAILED err={}", modbus_strerror(errno));
                 return 3;
             }else {
-                CC::Log::Debug("[modbus] read");
+                CC::LogUpper::Debug("[modbus] read");
             }
             double x=ConvertToFloatUsingPointer(data[0], data[1]);
             double y=ConvertToFloatUsingPointer(data[2], data[3]);
@@ -1460,7 +1460,7 @@ uint8_t GetCutTerminationSignal(double ctc,std::atomic<int> &stop_state)
             if (ModbusRead(168, 1, &flag) == -1) 
             {
                 //std::cerr << "Read failed: " << modbus_strerror(errno) << "\n";
-                CC::Log::Error("[modbus] read FAILED err={}", modbus_strerror(errno));
+                CC::LogUpper::Error("[modbus] read FAILED err={}", modbus_strerror(errno));
                 return 3;
             }
             // if (0==(0x0001&flag)&&dflag)

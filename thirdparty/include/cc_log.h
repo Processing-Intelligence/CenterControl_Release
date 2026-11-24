@@ -9,48 +9,14 @@
 #define INCLUDE_cc_log_H_
 #include <memory>
 #include <string>
-#include <cctype>
 #include "spdlog/spdlog.h"
 #include "spdlog/async.h"
 #include "spdlog/sinks/basic_file_sink.h"
 #include "spdlog/sinks/rotating_file_sink.h"
 #include "spdlog/logger.h"
-#include "spdlog/pattern_formatter.h"
 
 namespace CC
 {
-
-// 自定义 pattern 标志 %L：输出大写级别名（TRACE/DEBUG/INFO/WARNING/ERROR/CRITICAL），
-// 替代 spdlog 默认小写的 %l
-class UpperLevelFormatter : public spdlog::custom_flag_formatter
-{
-public:
-	void format(const spdlog::details::log_msg &msg, const std::tm &/*tm_time*/,
-	            spdlog::memory_buf_t &dest) override
-	{
-		const std::string name(spdlog::level::to_string_view(msg.level).data());
-		for (char ch : name)
-		{
-			dest.push_back(static_cast<char>(
-			    std::toupper(static_cast<unsigned char>(ch))));
-		}
-	}
-
-	std::unique_ptr<spdlog::custom_flag_formatter> clone() const override
-	{
-		return spdlog::details::make_unique<UpperLevelFormatter>();
-	}
-};
-
-// 构造带大写级别标志的 pattern formatter，保持原日志外观：
-// [2026-11-24 10:00:00.000] [logger名] [INFO] 消息
-inline std::unique_ptr<spdlog::pattern_formatter> makeUpperLevelPattern()
-{
-	auto formatter = spdlog::details::make_unique<spdlog::pattern_formatter>();
-	formatter->add_flag<UpperLevelFormatter>('L');
-	formatter->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%n] [%L] %v");
-	return formatter;
-}
 
 class CCLog
 {
@@ -86,10 +52,6 @@ public:
 		}
 
 		//_cc_log->set_pattern("%Y-%m-%d %H:%M:%S.%f [%l] [%@] %v"); // with timestamp, thread_id, filename and line number
-
-		// 大写级别名（%L 自定义标志），文件 logger 与控制台默认 logger 使用同一 pattern
-		_cc_log->set_formatter(makeUpperLevelPattern());
-		spdlog::set_formatter(makeUpperLevelPattern());
 
 		_cc_log->flush_on(spdlog::level::info);
 

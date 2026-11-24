@@ -1,7 +1,7 @@
 
 #include "CenterControlInterface.h"
 #include "cc_cmdline.h"
-#include "cc_log.h"
+#include "cc_log_upper.h"
 int main (int argc, char *argv[])
 {
     CC::CCCmdLine arg;
@@ -10,7 +10,7 @@ int main (int argc, char *argv[])
     CenterControl CC;
     if (!CC.Init(arg.get_log()))
     {
-        CC::Log::Error("CC.Init() failure");
+        CC::LogUpper::Error("CC.Init() failure");
         return 0;
     }
     if (arg.get_task()=="run")

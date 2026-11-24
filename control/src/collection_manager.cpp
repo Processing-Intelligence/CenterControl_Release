@@ -17,7 +17,7 @@
 #include <sstream>
 #include <system_error>
 
-#include "cc_log.h"
+#include "cc_log_upper.h"
 
 namespace fs = std::filesystem;
 
@@ -177,7 +177,7 @@ void CollectionManager::start()
 
     acquire_thread_ = std::thread(&CollectionManager::acquireLoop, this);
     persist_thread_ = std::thread(&CollectionManager::persistLoop, this);
-    CC::Log::Info("CollectionManager started, data_dir={} period={}ms capacity={}",
+    CC::LogUpper::Info("CollectionManager started, data_dir={} period={}ms capacity={}",
                   config_.data_dir, config_.period_ms, config_.queue_capacity);
 }
 
@@ -200,7 +200,7 @@ void CollectionManager::shutdown()
     if (persist_thread_.joinable()) persist_thread_.join();
 
     subscriptions_.clear(); // RAII unsubscribe
-    CC::Log::Info("CollectionManager shutdown");
+    CC::LogUpper::Info("CollectionManager shutdown");
 }
 
 // ---------------------------------------------------------------------------
@@ -213,7 +213,7 @@ void CollectionManager::beginSession(CollectionKind kind, SessionMetadata metada
     {
         std::lock_guard<std::mutex> lk(mtx_);
         if (run_state_ != IDLE) {
-            CC::Log::Warn("beginSession ignored: session {} still active", session_.id);
+            CC::LogUpper::Warn("beginSession ignored: session {} still active", session_.id);
             return;
         }
         beginLocked(kind, metadata);
@@ -231,11 +231,11 @@ void CollectionManager::beginSession(CollectionKind kind, SessionMetadata metada
     }
     state_cv_.notify_all();
     queue_.wakeAll();
-    CC::Log::Info("collection session started: {} kind={}", started.session_id,
+    CC::LogUpper::Info("collection session started: {} kind={}", started.session_id,
                   kindName(kind));
     if (started.program_num == 0) {
         // 正常工艺程序号必为非 0；为 0 说明是兜底补发或上游未传，属异常/未知会话。
-        CC::Log::Warn("session {} opened with program_num=0 (abnormal/unknown: "
+        CC::LogUpper::Warn("session {} opened with program_num=0 (abnormal/unknown: "
                       "fallback start or missing process argument)",
                       started.session_id);
     }
@@ -269,10 +269,10 @@ void CollectionManager::setSuspended(bool suspended)
         std::lock_guard<std::mutex> lk(mtx_);
         if (suspended && run_state_ == RUNNING) {
             run_state_ = SUSPENDED;
-            CC::Log::Info("collection session {} suspended", session_.id);
+            CC::LogUpper::Info("collection session {} suspended", session_.id);
         } else if (!suspended && run_state_ == SUSPENDED) {
             run_state_ = RUNNING;
-            CC::Log::Info("collection session {} resumed", session_.id);
+            CC::LogUpper::Info("collection session {} resumed", session_.id);
         }
     }
     state_cv_.notify_all();
@@ -284,7 +284,7 @@ void CollectionManager::notifyPlcOnline()
         std::lock_guard<std::mutex> lk(mtx_);
         plc_offline_ = false;
     }
-    CC::Log::Info("collection: PLC link online");
+    CC::LogUpper::Info("collection: PLC link online");
 }
 
 void CollectionManager::notifyPlcOffline()
@@ -294,7 +294,7 @@ void CollectionManager::notifyPlcOffline()
         plc_offline_ = true;
         offline_tp_ = std::chrono::steady_clock::now();
     }
-    CC::Log::Warn("collection: PLC link offline, grace {}ms",
+    CC::LogUpper::Warn("collection: PLC link offline, grace {}ms",
                   config_.disconnect_timeout_ms);
 }
 
@@ -339,7 +339,7 @@ void CollectionManager::requestCloseLocked(bool abnormal, int reason,
     session_.abnormal = abnormal;
     session_.abort_reason = reason;
     session_.abort_detail = detail;
-    CC::Log::Warn("collection session {} closing abnormal={} reason={} detail={}",
+    CC::LogUpper::Warn("collection session {} closing abnormal={} reason={} detail={}",
                   session_.id, abnormal, reason, detail);
     state_cv_.notify_all();
 }
@@ -413,14 +413,14 @@ void CollectionManager::acquireLoop()
             }
 
             if (!queue_.push(std::move(sample))) {
-                CC::Log::Warn("collection queue full, a frame was dropped (total={})",
+                CC::LogUpper::Warn("collection queue full, a frame was dropped (total={})",
                               queue_.droppedCount());
             }
         } catch (const std::exception& e) {
-            CC::Log::Error("acquireLoop exception: {}", e.what());
+            CC::LogUpper::Error("acquireLoop exception: {}", e.what());
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         } catch (...) {
-            CC::Log::Error("acquireLoop unknown exception");
+            CC::LogUpper::Error("acquireLoop unknown exception");
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
     }
@@ -513,10 +513,10 @@ void CollectionManager::persistLoop()
                 return;
             }
         } catch (const std::exception& e) {
-            CC::Log::Error("persistLoop exception: {}", e.what());
+            CC::LogUpper::Error("persistLoop exception: {}", e.what());
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         } catch (...) {
-            CC::Log::Error("persistLoop unknown exception");
+            CC::LogUpper::Error("persistLoop unknown exception");
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
     }
@@ -527,7 +527,7 @@ void CollectionManager::openSessionFile()
     std::error_code ec;
     fs::create_directories(config_.data_dir, ec);
     if (ec) {
-        CC::Log::Error("create data dir failed: {}", ec.message());
+        CC::LogUpper::Error("create data dir failed: {}", ec.message());
         requestCloseLocked(true, (int)CollectionAbortReason::StorageError,
                            "mkdir failed: " + ec.message());
         return;
@@ -535,7 +535,7 @@ void CollectionManager::openSessionFile()
 
     output_.open(session_.tmp_path, std::ios::out | std::ios::trunc);
     if (!output_.is_open()) {
-        CC::Log::Error("open session file failed: {}", session_.tmp_path);
+        CC::LogUpper::Error("open session file failed: {}", session_.tmp_path);
         requestCloseLocked(true, (int)CollectionAbortReason::StorageError,
                            "open file failed");
         return;
@@ -605,10 +605,10 @@ void CollectionManager::closeSessionFile()
     std::error_code ec;
     fs::rename(session_.tmp_path, session_.final_path, ec);
     if (ec) {
-        CC::Log::Error("rename session file failed: {} -> {}: {}",
+        CC::LogUpper::Error("rename session file failed: {} -> {}: {}",
                        session_.tmp_path, session_.final_path, ec.message());
     } else {
-        CC::Log::Info("session file closed ({}): {}",
+        CC::LogUpper::Info("session file closed ({}): {}",
                       session_.abnormal ? "aborted" : "committed",
                       session_.final_path);
     }
@@ -638,7 +638,7 @@ void CollectionManager::recoverOrphanSessions()
                                        + std::to_string(suffix_idx++) + ".csv");
         }
         fs::rename(entry.path(), candidate, ec);
-        CC::Log::Warn("recovered orphan session file: {} -> {}",
+        CC::LogUpper::Warn("recovered orphan session file: {} -> {}",
                       name, candidate.filename().string());
     }
 }
