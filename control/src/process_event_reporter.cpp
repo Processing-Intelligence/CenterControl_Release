@@ -212,6 +212,15 @@ void ProcessEventReporter::start()
     subscriptions_.push_back(i_Event_Bus.subscribe<WOLIF::event::ProcessFinishedEvent>(
         WOLIF::event::ProcessFinishedEvent::kTopic,
         [this](const WOLIF::event::ProcessFinishedEvent& ev) { onProcessFinished(ev); }));
+    subscriptions_.push_back(i_Event_Bus.subscribe<WOLIF::event::DeviceOfflineEvent>(
+        WOLIF::event::DeviceOfflineEvent::kTopic,
+        [this](const WOLIF::event::DeviceOfflineEvent& ev) { onDeviceOffline(ev); }));
+    subscriptions_.push_back(i_Event_Bus.subscribe<WOLIF::event::DeviceOnlineEvent>(
+        WOLIF::event::DeviceOnlineEvent::kTopic,
+        [this](const WOLIF::event::DeviceOnlineEvent& ev) { onDeviceOnline(ev); }));
+    subscriptions_.push_back(i_Event_Bus.subscribe<WOLIF::event::EstopEvent>(
+        WOLIF::event::EstopEvent::kTopic,
+        [this](const WOLIF::event::EstopEvent& ev) { onEstop(ev); }));
 
     worker_ = std::thread(&ProcessEventReporter::workerLoop, this);
     CC::LogUpper::Info("ProcessEventReporter started, target={}", base_url_);
@@ -294,6 +303,39 @@ void ProcessEventReporter::onProcessFinished(const WOLIF::event::ProcessFinished
     enqueue(std::move(r));
 }
 
+void ProcessEventReporter::onDeviceOffline(const WOLIF::event::DeviceOfflineEvent& ev)
+{
+    Report r;
+    r.kind = "device_offline";
+    r.device = ev.device.empty() ? "plc" : ev.device;
+    r.reason = ev.reason;
+    r.source = ev.source.empty() ? "poll_error" : ev.source;
+    r.wall_ms = wallNowMs();
+    enqueue(std::move(r));
+}
+
+void ProcessEventReporter::onDeviceOnline(const WOLIF::event::DeviceOnlineEvent& ev)
+{
+    Report r;
+    r.kind = "device_online";
+    r.device = ev.device.empty() ? "plc" : ev.device;
+    r.source = ev.source.empty() ? "poll_error" : ev.source;
+    r.wall_ms = wallNowMs();
+    enqueue(std::move(r));
+}
+
+void ProcessEventReporter::onEstop(const WOLIF::event::EstopEvent& ev)
+{
+    if (!ev.active) return;  // reset is conveyed by device_online; only surface the assertion
+    Report r;
+    r.kind = "estop";
+    r.device = "plc";
+    r.active = ev.active;
+    r.source = ev.source.empty() ? "plc" : ev.source;
+    r.wall_ms = wallNowMs();
+    enqueue(std::move(r));
+}
+
 bool ProcessEventReporter::postOne(const Report& r)
 {
     std::string body;
@@ -309,6 +351,9 @@ bool ProcessEventReporter::postOne(const Report& r)
         j["process_index"] = r.process_index;
         j["success"] = r.success;
         j["error_msg"] = r.error_msg;
+        j["device"] = r.device;
+        j["reason"] = r.reason;
+        j["active"] = r.active;
         j["ts"] = r.wall_ms;
         body = j.dump();
     } catch (const std::exception& e) {

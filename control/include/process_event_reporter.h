@@ -77,12 +77,18 @@ private:
         int process_index = -1;
         bool success = true;      // process_finished only
         std::string error_msg;    // process_finished only
+        std::string device;       // device.offline / device.online / estop
+        std::string reason;       // DeviceOfflineEvent::reason
+        bool active = false;      // EstopEvent::active
         int64_t wall_ms = 0;      // system_clock epoch ms for cross-host alignment
     };
 
     // Bus handlers (run on the bus dispatcher thread; keep them tiny).
     void onProcessState(const WOLIF::event::ProcessStateEvent& ev);
     void onProcessFinished(const WOLIF::event::ProcessFinishedEvent& ev);
+    void onDeviceOffline(const WOLIF::event::DeviceOfflineEvent& ev);
+    void onDeviceOnline(const WOLIF::event::DeviceOnlineEvent& ev);
+    void onEstop(const WOLIF::event::EstopEvent& ev);
 
     void enqueue(Report r);
     void workerLoop();
