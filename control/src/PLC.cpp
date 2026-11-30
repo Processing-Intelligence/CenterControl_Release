@@ -344,13 +344,18 @@ int PLC::ReadProcessData(std::map<std::string, double> &params)
     if (!_ensureConnectedLocked()) {return -1;}
 
     const bool pre_swapped = _pre_swapped_mode.load();
-    auto decode_i16 = [pre_swapped](const uint8_t* p) -> int16_t {
-        return pre_swapped ? DecodeInt16Raw(p) : DecodeInt16BE(p);
+    // auto decode_i16 = [pre_swapped](const uint8_t* p) -> int16_t {
+    //     return pre_swapped ? DecodeInt16Raw(p) : DecodeInt16BE(p);
+    // };
+    // auto decode_real = [pre_swapped](const uint8_t* p) -> float {
+    //     return pre_swapped ? DecodeRealRaw(p) : DecodeRealBE(p);
+    // };
+    auto decode_i16 = [&](const uint8_t* p)->int16_t {
+        return DecodeInt16BE(p);
     };
-    auto decode_real = [pre_swapped](const uint8_t* p) -> float {
-        return pre_swapped ? DecodeRealRaw(p) : DecodeRealBE(p);
-    };
-
+    auto decode_real = [&](const uint8_t* p) -> int16_t{
+        return DecodeRealBE(p);
+    };   
     // 块1：DB24 偏移 2 起读 10 字节，覆盖电源电压(2)、实时电流(4)、电机转速(10)
     // 地址与智采平台 PLC 配置页完全一致；标度沿用 DB1 ReadMotorParams 的既有约定
     uint8_t motor_buf[10];
