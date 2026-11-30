@@ -58,6 +58,12 @@ public:
     /// Register bus subscriptions and start the single HTTP worker thread.
     void start();
 
+    /// Mark the start of a new RunList round: reset the per-round edge-dedup
+    /// flags and completed-segment counter, and enqueue a "process_start" report
+    /// so the backend/web UI clear the previous round's progress and stale alert.
+    /// Safe to call from the control thread; internal state is mutex-protected.
+    void beginRun();
+
     /// Stop the worker (join) and release bus subscriptions. Idempotent.
     void shutdown();
 

@@ -226,6 +226,25 @@ void ProcessEventReporter::start()
     CC::LogUpper::Info("ProcessEventReporter started, target={}", base_url_);
 }
 
+void ProcessEventReporter::beginRun()
+{
+    // 新一轮 RunList 开始：清零跨轮残留的去重标志与已完成段计数，
+    // 再上报 process_start，由后端/前端重置进度条并清除上一轮遗留告警横幅。
+    {
+        std::lock_guard<std::mutex> lk(mtx_);
+        grind_running_ = false;
+        cut_running_ = false;
+        completed_ = 0;
+    }
+    Report r;
+    r.kind = "process_start";
+    r.step_total = safeTotal();
+    r.process_index = safeProcessIndex();
+    r.wall_ms = wallNowMs();
+    enqueue(std::move(r));
+    CC::LogUpper::Info("ProcessEventReporter beginRun: progress reset, total={}", r.step_total);
+}
+
 void ProcessEventReporter::shutdown()
 {
     if (!started_.exchange(false)) return;  // not started / already shut down

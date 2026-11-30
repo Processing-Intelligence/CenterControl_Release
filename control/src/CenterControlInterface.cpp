@@ -259,6 +259,8 @@ int CenterControl::RunList(int list_pos)
 {
     if (!is_init) return 0;
     DIST(CC::LogUpper::Info("Start RunList()"));
+    // 新一轮流程开始：清零上一轮进度统计并上报 process_start（后端/前端据此清进度与遗留告警）
+    if (process_reporter_) process_reporter_->beginRun();
     if (0!=list_pos && (uint32_t)list_pos< cdata.ProcessFlowNum && 3==cdata.ProcessFlowType(list_pos))
     {
         DIST(CC::LogUpper::Info("RunList: Get All Rotate"));
@@ -336,7 +338,17 @@ int CenterControl::RunList(int list_pos)
             break;
         }
     }
-    if (process_index==cdata.ProcessFlowNum )
+    const bool finished_ok = (process_index == cdata.ProcessFlowNum);
+    // 整轮结束：无论正常跑完还是中断，都上报一次 process_finished 结束本轮统计；
+    // reporter 订阅该事件转发 web 进度条收尾。
+    {
+        WOLIF::event::ProcessFinishedEvent fe;
+        fe.source = "process";
+        fe.success = finished_ok;
+        fe.error_msg = finished_ok ? "" : "工艺流程中断（工序失败或急停）";
+        i_Event_Bus.publish(fe.kTopic, fe);
+    }
+    if (finished_ok)
     {
         DIST(CC::LogUpper::Info("End RunList()"));
         process_index=0;
