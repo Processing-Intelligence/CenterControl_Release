@@ -726,6 +726,12 @@ int MainWindow::initUI()
     ui->listWidget->addItem("机器人点云");
     ui->listWidget->addItem("工艺知识库");
 
+    // 2026-11-25 隐藏左侧“点云”菜单入口（listWidget 第 8 项）。
+    // 仅 setHidden 隐藏该行，不移除 item，故 listWidget 行号与 stackedWidget 页索引的对应关系不变；
+    // 原生 PointCloudPage 仍保留在 stackedWidget 中，只是无法从导航进入。恢复时删除下一行即可。
+    // 注意：“机器人点云”为第 9 项，按当前需求保留显示。
+    ui->listWidget->item(8)->setHidden(true);
+
     // 线扫轮廓 / 点云两个页面：原生 Qt 实现，直接读 ./depend/11 与 ./tmp 里的产出
     m_laser_page = new LaserProfilePage(this);
     ui->stackedWidget->addWidget(m_laser_page);
